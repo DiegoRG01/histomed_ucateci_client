@@ -1,64 +1,88 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod/v4'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
-
 import { PencilIcon, Trash2Icon } from 'lucide-react'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
-import { mapApiErrorToForm } from '@/lib/form-errors'
-import type { ApiError } from '@/lib/api-client'
+import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
 import { useAlergias } from '../hooks/use-alergias'
-import type { AlergiaRequest, AlergiaResponse, TipoAlergia } from '../types'
-import { AlergiaForm, TIPO_LABELS, type AlergiaFormValues } from './AlergiaForm'
+import { useAlergiasCatalogo } from '../hooks/use-catalogos-clinicos'
+import { SEVERIDAD_LABELS, TIPO_ALERGIA_LABELS } from '../labels'
+import type { AlergiaEstudianteRequest, AlergiaEstudianteResponse, Severidad } from '../types'
+import { AlergiaForm, type AlergiaFormValues } from './AlergiaForm'
 
-const alergiaSchema = z
+const esquema = z
   .object({
-    nombre: z.string().min(1, 'El nombre es requerido'),
-    tipoAlergia: z
-      .enum(['', 'MEDICAMENTO', 'ALIMENTO', 'AMBIENTAL', 'OTRO'])
-      .refine((v) => v !== '', { message: 'Seleccione el tipo de alergia' }),
+    alergiaId: z
+      .number()
+      .min(1, 'Seleccione la alergia en la lista; si no aparece, pida que la agreguen al catálogo.'),
+    severidad: z
+      .enum(['', 'LEVE', 'MODERADA', 'GRAVE'])
+      .refine((v) => v !== '', { message: 'Seleccione la severidad de la alergia.' }),
     medicamentoId: z.number().nullable(),
+    requiereMedicamento: z.boolean(),
   })
-  .refine((v) => v.tipoAlergia !== 'MEDICAMENTO' || v.medicamentoId !== null, {
+  .refine((v) => !v.requiereMedicamento || v.medicamentoId !== null, {
     path: ['medicamentoId'],
-    message: 'Seleccione el medicamento',
+    message: 'Seleccione el medicamento al que es alérgico el estudiante.',
   })
+
+const CAMPOS = ['alergiaId', 'severidad', 'medicamentoId'] as const
 
 const FORM_DEFAULT_VALUES: AlergiaFormValues = {
-  nombre: '',
-  tipoAlergia: '',
+  alergiaId: 0,
+  severidad: '',
   medicamentoId: null,
+  requiereMedicamento: false,
 }
 
 type AlergiasSectionProps = {
   estudianteId: number
 }
 
+/** Alergias del estudiante (RF-01, D4): se eligen del catálogo, con severidad. */
 export function AlergiasSection({ estudianteId }: AlergiasSectionProps) {
   const alergiasHooks = useAlergias(estudianteId)
   const { data, isLoading } = alergiasHooks.useList()
   const createMutation = alergiasHooks.useCreate()
   const updateMutation = alergiasHooks.useUpdate()
   const removeMutation = alergiasHooks.useRemove()
+  const { data: catalogoData } = useAlergiasCatalogo()
+  const catalogo = useMemo(() => catalogoData ?? [], [catalogoData])
 
-  const [editing, setEditing] = useState<AlergiaResponse | null>(null)
+  const [editing, setEditing] = useState<AlergiaEstudianteResponse | null>(null)
 
   const form = useForm<AlergiaFormValues>({
-    resolver: zodResolver(alergiaSchema),
+    resolver: zodResolver(esquema),
     defaultValues: FORM_DEFAULT_VALUES,
   })
 
-  const columns: Column<AlergiaResponse>[] = [
-    { header: 'Nombre', cell: (row) => row.nombre },
+  const registradas = data ?? []
+  const alergiaIdsExcluidas = registradas
+    .filter((a) => a.id !== editing?.id)
+    .map((a) => a.alergiaId)
+
+  const columns: Column<AlergiaEstudianteResponse>[] = [
+    { header: 'Alergia', cell: (row) => row.alergiaNombre },
+    { header: 'Tipo', cell: (row) => TIPO_ALERGIA_LABELS[row.tipoAlergia] ?? row.tipoAlergia },
     {
-      header: 'Tipo',
-      cell: (row) => TIPO_LABELS[row.tipoAlergia] ?? row.tipoAlergia,
+      header: 'Severidad',
+      cell: (row) => (
+        <Badge
+          variant={row.severidad === 'GRAVE' ? 'destructive' : 'outline'}
+          className={row.severidad === 'GRAVE' ? undefined : 'border-destructive text-destructive'}
+        >
+          {SEVERIDAD_LABELS[row.severidad] ?? row.severidad}
+        </Badge>
+      ),
     },
+    { header: 'Medicamento', cell: (row) => row.medicamentoNombre ?? '—' },
   ]
 
   function cancelEdit() {
@@ -67,10 +91,15 @@ export function AlergiasSection({ estudianteId }: AlergiasSectionProps) {
   }
 
   async function onSubmit(values: AlergiaFormValues) {
-    const body: AlergiaRequest = {
-      nombre: values.nombre,
-      tipoAlergia: values.tipoAlergia as TipoAlergia,
+    const body: AlergiaEstudianteRequest = {
+      alergiaId: values.alergiaId,
+      severidad: values.severidad as Severidad,
       ...(values.medicamentoId !== null ? { medicamentoId: values.medicamentoId } : {}),
+      // La edición no toca el ajuste de donación que ya tuviera la alergia, salvo que se elija otra
+      // alergia del catálogo: ese ajuste era de la anterior y no se traslada.
+      ...(editing && editing.alergiaId === values.alergiaId
+        ? { impideDonacionOverride: editing.impideDonacionOverride }
+        : {}),
     }
     try {
       if (editing) {
@@ -78,19 +107,21 @@ export function AlergiasSection({ estudianteId }: AlergiasSectionProps) {
         toast.success('Alergia actualizada')
       } else {
         await createMutation.mutateAsync(body)
-        toast.success('Alergia agregada')
+        toast.success('Alergia agregada a la historia clínica')
       }
-      setEditing(null)
-      form.reset(FORM_DEFAULT_VALUES)
+      cancelEdit()
     } catch (error) {
-      mapApiErrorToForm(error as ApiError, form.setError)
+      mapApiErrorToForm(error, form.setError, CAMPOS)
     }
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{editing ? 'Editar alergia' : 'Alergias'}</CardTitle>
+        <CardTitle>{editing ? `Editar alergia: ${editing.alergiaNombre}` : 'Alergias'}</CardTitle>
+        <CardDescription>
+          Elija la alergia del catálogo e indique su severidad. Aparecen primero en los datos críticos.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <AlergiaForm
@@ -98,36 +129,49 @@ export function AlergiasSection({ estudianteId }: AlergiasSectionProps) {
           onSubmit={onSubmit}
           onCancel={cancelEdit}
           isPending={createMutation.isPending || updateMutation.isPending}
+          catalogo={catalogo}
+          alergiaIdsExcluidas={alergiaIdsExcluidas}
+          editando={editing !== null}
         />
 
         <DataTable
           columns={columns}
-          data={data ?? []}
+          data={registradas}
           isLoading={isLoading}
-          emptyMessage="No hay alergias registradas"
+          emptyMessage="Sin alergias registradas."
           rowActions={(row) => (
             <div className="flex gap-1">
-              <Button variant="ghost" size="icon-xs" onClick={() => {
-                setEditing(row)
-                form.reset({
-                  nombre: row.nombre,
-                  tipoAlergia: row.tipoAlergia,
-                  medicamentoId: row.medicamentoId,
-                })
-              }}>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Editar la alergia ${row.alergiaNombre}`}
+                onClick={() => {
+                  setEditing(row)
+                  form.reset({
+                    alergiaId: row.alergiaId,
+                    severidad: row.severidad,
+                    medicamentoId: row.medicamentoId,
+                    requiereMedicamento: row.tipoAlergia === 'MEDICAMENTO',
+                  })
+                }}
+              >
                 <PencilIcon />
               </Button>
               <ConfirmDeleteDialog
                 trigger={
-                  <Button variant="ghost" size="icon-xs">
+                  <Button variant="ghost" size="icon-xs" aria-label={`Eliminar la alergia ${row.alergiaNombre}`}>
                     <Trash2Icon />
                   </Button>
                 }
                 title="Eliminar alergia"
-                description={`¿Está seguro que desea eliminar "${row.nombre}"?`}
+                description={`¿Desea eliminar la alergia «${row.alergiaNombre}» de la historia clínica?`}
                 onConfirm={() =>
                   removeMutation.mutate(row.id, {
-                    onError: () => toast.error('No se pudo eliminar la alergia'),
+                    onSuccess: () => {
+                      if (editing?.id === row.id) cancelEdit()
+                      toast.success('Alergia eliminada de la historia clínica')
+                    },
+                    onError: (error) => toast.error(getErrorMessage(error, 'No se pudo eliminar la alergia')),
                   })
                 }
                 isPending={removeMutation.isPending}

@@ -5,6 +5,7 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { AppSidebar } from './AppSidebar'
+import { InactivityWarningDialog } from '@/features/auth/components/InactivityWarningDialog'
 
 export function AppLayout() {
   return (
@@ -19,6 +20,7 @@ export function AppLayout() {
           <Outlet />
         </div>
       </SidebarInset>
+      <InactivityWarningDialog />
     </SidebarProvider>
   )
 }

@@ -1,12 +1,34 @@
 import { createContext } from 'react'
+import type { Role } from '@/types/role'
+import type { MotivoCierre } from '@/lib/sesion'
+import type { LoginResponse } from '../types'
 
-export type AuthUser = { username: string; roles: string[] }
+/**
+ * Usuario de la sesión. Cada usuario tiene un solo rol (RF-07). `rol` es null cuando ni la respuesta
+ * del servidor ni el token traen un rol válido (por ejemplo, una cuenta con un rol del diseño
+ * anterior): ProtectedRoute muestra entonces un mensaje en lugar del menú.
+ */
+export type AuthUser = {
+  username: string
+  nombreCompleto: string | null
+  rol: Role | null
+}
 
 export type AuthContextValue = {
   user: AuthUser | null
   isAuthenticated: boolean
-  setSession: (token: string) => void
-  logout: () => void
+  /** Minutos de inactividad antes del cierre (D-06), según el servidor. */
+  inactividadMinutos: number
+  setSession: (response: LoginResponse) => void
+  /**
+   * Cierra la sesión: avisa al servidor (mejor esfuerzo), borra el token y la caché de consultas y
+   * guarda el motivo para la página de inicio de sesión (CA-05).
+   */
+  logout: (motivo?: MotivoCierre) => void
+  /**
+   * Pide un token nuevo (POST /auth/renovar). Solo para actividad del usuario; devuelve si se renovó.
+   */
+  renovarSesion: () => Promise<boolean>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

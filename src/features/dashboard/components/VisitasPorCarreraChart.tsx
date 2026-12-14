@@ -1,10 +1,11 @@
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+import { getErrorMessage } from '@/lib/form-errors'
 import { useVisitasPorCarrera } from '../hooks/use-dashboard-queries'
 
 export function VisitasPorCarreraChart() {
-  const { data, isLoading, isError, refetch } = useVisitasPorCarrera()
+  const { data, isLoading, isError, error, refetch } = useVisitasPorCarrera()
 
   const max = data?.reduce((acc, item) => Math.max(acc, item.cantidad), 0) ?? 0
 
@@ -22,13 +23,15 @@ export function VisitasPorCarreraChart() {
           </div>
         ) : isError ? (
           <div className="space-y-2">
-            <p className="text-sm text-destructive">No se pudo cargar el gráfico</p>
+            <p className="text-sm text-destructive">
+              {getErrorMessage(error, 'No se pudo cargar el gráfico')}
+            </p>
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               Reintentar
             </Button>
           </div>
         ) : (data?.length ?? 0) === 0 ? (
-          <p className="text-sm text-muted-foreground">Sin datos de visitas por carrera</p>
+          <p className="text-sm text-muted-foreground">Todavía no hay visitas registradas.</p>
         ) : (
           <ul className="space-y-3">
             {data?.map((item) => (

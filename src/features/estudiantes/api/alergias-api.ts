@@ -1,8 +1,9 @@
 import { createResourceApiFlatList } from '@/lib/api-factory'
-import type { AlergiaRequest, AlergiaResponse } from '../types'
+import type { AlergiaEstudianteRequest, AlergiaEstudianteResponse } from '../types'
 
+/** Alergias de un estudiante: /estudiantes/{id}/alergias (se eligen del catálogo). */
 export function alergiasApi(estudianteId: number | string) {
-  return createResourceApiFlatList<AlergiaResponse, AlergiaRequest>(
+  return createResourceApiFlatList<AlergiaEstudianteResponse, AlergiaEstudianteRequest>(
     `/estudiantes/${estudianteId}/alergias`,
   )
 }

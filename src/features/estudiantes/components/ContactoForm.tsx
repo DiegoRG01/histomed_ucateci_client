@@ -1,17 +1,14 @@
 import type { UseFormReturn } from 'react-hook-form'
-
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { ErrorCampo } from '@/components/shared/ErrorCampo'
+import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
 
-export type ContactoFormValues = {
-  nombre: string
-  telefono: string
-  email: string
-  parentesco: string
-  esPrincipal: boolean
-}
+import type { ContactoFormValues } from '../contacto-schema'
+
+export type { ContactoFormValues }
 
 type ContactoFormProps = {
   form: UseFormReturn<ContactoFormValues, object, ContactoFormValues>
@@ -23,53 +20,56 @@ type ContactoFormProps = {
 
 export function ContactoForm({ form, onSubmit, onCancel, isPending, mode }: ContactoFormProps) {
   const editando = mode === 'editar'
+  const errors = form.formState.errors
 
   return (
-    <form onSubmit={form.handleSubmit((v) => onSubmit(v as ContactoFormValues))} className="space-y-4">
-      {editando && (
-        <p className="text-xs text-muted-foreground">
-          El nombre, teléfono y email pertenecen al catálogo de contactos y no pueden modificarse aquí.
-        </p>
-      )}
-
+    <form onSubmit={form.handleSubmit((v) => onSubmit(v))} className="space-y-4" noValidate>
+      <LeyendaObligatorios />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="contacto-nombre">Nombre</Label>
+          <Label htmlFor="contacto-nombre" required>
+            Nombre
+          </Label>
           <Input
             id="contacto-nombre"
             {...form.register('nombre')}
-            disabled={editando}
-            placeholder="Nombre del contacto"
+            placeholder="Nombre y apellido"
+            autoComplete="off"
+            aria-invalid={Boolean(errors.nombre)}
+            aria-describedby={errors.nombre ? 'contacto-nombre-error' : undefined}
           />
-          {form.formState.errors.nombre && (
-            <p className="text-sm text-destructive">{form.formState.errors.nombre.message}</p>
-          )}
+          <ErrorCampo id="contacto-nombre-error" mensaje={errors.nombre?.message} />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="contacto-telefono">Teléfono</Label>
+          <Label htmlFor="contacto-telefono" required>
+            Teléfono
+          </Label>
           <Input
             id="contacto-telefono"
+            type="tel"
+            inputMode="tel"
             {...form.register('telefono')}
-            disabled={editando}
-            placeholder="Teléfono del contacto"
+            placeholder="Ejemplo: 809-555-0101"
+            autoComplete="off"
+            aria-invalid={Boolean(errors.telefono)}
+            aria-describedby={errors.telefono ? 'contacto-telefono-error' : undefined}
           />
-          {form.formState.errors.telefono && (
-            <p className="text-sm text-destructive">{form.formState.errors.telefono.message}</p>
-          )}
+          <ErrorCampo id="contacto-telefono-error" mensaje={errors.telefono?.message} />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="contacto-email">Email</Label>
+          <Label htmlFor="contacto-email">Correo electrónico</Label>
           <Input
             id="contacto-email"
+            type="email"
             {...form.register('email')}
-            disabled={editando}
-            placeholder="Email (opcional)"
+            placeholder="Opcional"
+            autoComplete="off"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? 'contacto-email-error' : undefined}
           />
-          {form.formState.errors.email && (
-            <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
-          )}
+          <ErrorCampo id="contacto-email-error" mensaje={errors.email?.message} />
         </div>
 
         <div className="space-y-2">
@@ -77,11 +77,11 @@ export function ContactoForm({ form, onSubmit, onCancel, isPending, mode }: Cont
           <Input
             id="contacto-parentesco"
             {...form.register('parentesco')}
-            placeholder="Parentesco (opcional)"
+            placeholder="Por ejemplo: madre, tío, tutor (opcional)"
+            aria-invalid={Boolean(errors.parentesco)}
+            aria-describedby={errors.parentesco ? 'contacto-parentesco-error' : undefined}
           />
-          {form.formState.errors.parentesco && (
-            <p className="text-sm text-destructive">{form.formState.errors.parentesco.message}</p>
-          )}
+          <ErrorCampo id="contacto-parentesco-error" mensaje={errors.parentesco?.message} />
         </div>
       </div>
 
@@ -92,16 +92,17 @@ export function ContactoForm({ form, onSubmit, onCancel, isPending, mode }: Cont
           onCheckedChange={(checked) => form.setValue('esPrincipal', checked === true)}
         />
         <Label htmlFor="contacto-es-principal" className="cursor-pointer">
-          Contacto principal
+          Contacto principal (se llama primero)
         </Label>
       </div>
+      <ErrorCampo id="contacto-es-principal-error" mensaje={errors.esPrincipal?.message} />
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>
-          Cancelar
+          {editando ? 'Cancelar edición' : 'Limpiar'}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? 'Guardando...' : 'Guardar'}
+          {isPending ? 'Guardando…' : editando ? 'Guardar cambios' : 'Agregar contacto'}
         </Button>
       </div>
     </form>

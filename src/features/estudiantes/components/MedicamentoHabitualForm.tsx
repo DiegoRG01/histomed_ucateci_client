@@ -4,6 +4,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
+import { ErrorCampo } from '@/components/shared/ErrorCampo'
+import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
 import { useMedicamentos } from '@/features/inventario/hooks/useInventario'
 
 export type MedicamentoHabitualFormValues = {
@@ -17,6 +19,7 @@ type MedicamentoHabitualFormProps = {
   onSubmit: (values: MedicamentoHabitualFormValues) => Promise<void>
   onCancel: () => void
   isPending: boolean
+  editando: boolean
 }
 
 export function MedicamentoHabitualForm({
@@ -24,10 +27,13 @@ export function MedicamentoHabitualForm({
   onSubmit,
   onCancel,
   isPending,
+  editando,
 }: MedicamentoHabitualFormProps) {
-  const { data: medicamentosData } = useMedicamentos.useList({ size: 100 })
-  const medicamentos = medicamentosData?.content ?? []
+  const { data: medicamentosData } = useMedicamentos()
+  const medicamentos = medicamentosData ?? []
   const medicamentoId = form.watch('medicamentoId')
+  const errors = form.formState.errors
+  const validarAlCambiar = { shouldValidate: form.formState.isSubmitted }
   const medicamentoOptions: ComboboxOption[] = medicamentos.map((medicamento) => ({
     value: String(medicamento.id),
     label: medicamento.nombre,
@@ -37,19 +43,31 @@ export function MedicamentoHabitualForm({
     <form
       onSubmit={form.handleSubmit((v) => onSubmit(v as MedicamentoHabitualFormValues))}
       className="space-y-4"
+      noValidate
     >
+      <LeyendaObligatorios />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label>Medicamento</Label>
+          <Label htmlFor="medicamento-habitual-medicamento" required>
+            Medicamento
+          </Label>
           <Combobox
+            id="medicamento-habitual-medicamento"
             options={medicamentoOptions}
             value={medicamentoId ? String(medicamentoId) : ''}
-            onChange={(value) => form.setValue('medicamentoId', Number(value))}
-            placeholder="Seleccione un medicamento"
+            onChange={(value) => form.setValue('medicamentoId', Number(value), validarAlCambiar)}
+            placeholder="Seleccione el medicamento"
+            searchPlaceholder="Buscar medicamento..."
+            emptyText="No hay medicamentos con ese nombre."
+            aria-invalid={Boolean(errors.medicamentoId)}
+            aria-describedby={
+              errors.medicamentoId ? 'medicamento-habitual-medicamento-error' : undefined
+            }
           />
-          {form.formState.errors.medicamentoId && (
-            <p className="text-sm text-destructive">{form.formState.errors.medicamentoId.message}</p>
-          )}
+          <ErrorCampo
+            id="medicamento-habitual-medicamento-error"
+            mensaje={errors.medicamentoId?.message}
+          />
         </div>
 
         <div className="space-y-2">
@@ -57,7 +75,7 @@ export function MedicamentoHabitualForm({
           <Input
             id="medicamento-habitual-dosis"
             {...form.register('dosis')}
-            placeholder="Dosis (opcional)"
+            placeholder="Opcional; por ejemplo, 500 mg"
           />
         </div>
 
@@ -66,17 +84,17 @@ export function MedicamentoHabitualForm({
           <Input
             id="medicamento-habitual-frecuencia"
             {...form.register('frecuencia')}
-            placeholder="Frecuencia (opcional)"
+            placeholder="Opcional; por ejemplo, cada 8 horas"
           />
         </div>
       </div>
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>
-          Cancelar
+          {editando ? 'Cancelar edición' : 'Limpiar'}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? 'Guardando...' : 'Guardar'}
+          {isPending ? 'Guardando…' : editando ? 'Guardar cambios' : 'Agregar medicamento'}
         </Button>
       </div>
     </form>

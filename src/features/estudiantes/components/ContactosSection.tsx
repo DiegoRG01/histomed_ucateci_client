@@ -1,30 +1,24 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod/v4'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
-
 import { PencilIcon, Trash2Icon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
-import { mapApiErrorToForm } from '@/lib/form-errors'
-import type { ApiError } from '@/lib/api-client'
-import { useContactosEstudiante } from '../hooks/use-contactos-estudiante'
-import { useCreateContacto } from '../hooks/use-contactos'
+import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
+import {
+  useAgregarContactoEmergencia,
+  useContactosEstudiante,
+} from '../hooks/use-contactos-estudiante'
+import { contactoSchema } from '../contacto-schema'
 import type { ContactoEstudianteResponse } from '../types'
 import { ContactoForm, type ContactoFormValues } from './ContactoForm'
 
-const contactoSchema = z.object({
-  nombre: z.string().min(1, 'El nombre es requerido'),
-  telefono: z.string().min(1, 'El teléfono es requerido'),
-  email: z.string(),
-  parentesco: z.string(),
-  esPrincipal: z.boolean(),
-})
+const CAMPOS = ['nombre', 'telefono', 'email', 'parentesco', 'esPrincipal'] as const
 
 const FORM_DEFAULT_VALUES: ContactoFormValues = {
   nombre: '',
@@ -38,14 +32,16 @@ type ContactosSectionProps = {
   estudianteId: number
 }
 
+/**
+ * Contactos de emergencia (RF-01, RF-02). Todos se pueden editar (nombre, teléfono, correo,
+ * parentesco y principal). El alta sigue el flujo de dos llamadas del backend.
+ */
 export function ContactosSection({ estudianteId }: ContactosSectionProps) {
   const contactosHooks = useContactosEstudiante(estudianteId)
   const { data, isLoading } = contactosHooks.useList()
-  const createContactoEstudianteMutation = contactosHooks.useCreate()
+  const agregarMutation = useAgregarContactoEmergencia(estudianteId)
   const updateMutation = contactosHooks.useUpdate()
   const removeMutation = contactosHooks.useRemove()
-
-  const createContactoMutation = useCreateContacto()
 
   const [editing, setEditing] = useState<ContactoEstudianteResponse | null>(null)
 
@@ -54,14 +50,21 @@ export function ContactosSection({ estudianteId }: ContactosSectionProps) {
     defaultValues: FORM_DEFAULT_VALUES,
   })
 
+  const contactos = [...(data ?? [])].sort((a, b) => Number(b.esPrincipal) - Number(a.esPrincipal))
+
   const columns: Column<ContactoEstudianteResponse>[] = [
-    { header: 'Nombre', cell: (row) => row.contactoNombre },
+    {
+      header: 'Nombre',
+      cell: (row) => (
+        <span className="inline-flex flex-wrap items-center gap-2">
+          {row.contactoNombre}
+          {row.esPrincipal && <Badge>Principal</Badge>}
+        </span>
+      ),
+    },
     { header: 'Teléfono', cell: (row) => row.contactoTelefono },
     { header: 'Parentesco', cell: (row) => row.parentesco ?? '—' },
-    {
-      header: 'Principal',
-      cell: (row) => (row.esPrincipal ? <Badge variant="outline">Principal</Badge> : null),
-    },
+    { header: 'Correo electrónico', cell: (row) => row.contactoEmail ?? '—' },
   ]
 
   function cancelEdit() {
@@ -70,91 +73,96 @@ export function ContactosSection({ estudianteId }: ContactosSectionProps) {
   }
 
   async function onSubmit(values: ContactoFormValues) {
+    const email = values.email.trim() || undefined
+    const parentesco = values.parentesco.trim() || undefined
     try {
       if (editing) {
         await updateMutation.mutateAsync({
           id: editing.id,
           body: {
-            parentesco: values.parentesco || undefined,
+            nombre: values.nombre.trim(),
+            telefono: values.telefono.trim(),
+            email,
+            parentesco,
             esPrincipal: values.esPrincipal,
           },
         })
-        toast.success('Contacto actualizado')
+        toast.success('Contacto de emergencia actualizado')
       } else {
-        const contacto = await createContactoMutation.mutateAsync({
+        await agregarMutation.mutateAsync({
           nombre: values.nombre,
           telefono: values.telefono,
-          email: values.email || undefined,
-        })
-        await createContactoEstudianteMutation.mutateAsync({
-          contactoId: contacto.id,
-          parentesco: values.parentesco || undefined,
+          email,
+          parentesco,
           esPrincipal: values.esPrincipal,
         })
-        toast.success('Contacto agregado')
+        toast.success('Contacto de emergencia agregado a la historia clínica')
       }
       cancelEdit()
     } catch (error) {
-      const apiError = error as ApiError
-      mapApiErrorToForm(apiError, form.setError)
-      const { errors } = form.formState
-      const hasRenderedFieldError = Boolean(
-        errors.nombre || errors.telefono || errors.email || errors.parentesco,
-      )
-      if (!hasRenderedFieldError && apiError.fieldErrors?.length) {
-        toast.error('No se pudo guardar el contacto')
-      }
+      mapApiErrorToForm(error, form.setError, CAMPOS)
     }
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{editing ? 'Editar contacto' : 'Contactos de emergencia'}</CardTitle>
+        <CardTitle>
+          {editing ? `Editar contacto de emergencia: ${editing.contactoNombre}` : 'Contactos de emergencia'}
+        </CardTitle>
+        <CardDescription>
+          Registre al menos uno. El principal es al que se llama primero; solo puede haber uno.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <ContactoForm
           form={form}
           onSubmit={onSubmit}
           onCancel={cancelEdit}
-          isPending={
-            createContactoMutation.isPending ||
-            createContactoEstudianteMutation.isPending ||
-            updateMutation.isPending
-          }
+          isPending={agregarMutation.isPending || updateMutation.isPending}
           mode={editing ? 'editar' : 'crear'}
         />
 
         <DataTable
           columns={columns}
-          data={data ?? []}
+          data={contactos}
           isLoading={isLoading}
-          emptyMessage="No hay contactos registrados"
+          emptyMessage="Sin contactos de emergencia. Agregue al menos uno."
           rowActions={(row) => (
             <div className="flex gap-1">
-              <Button variant="ghost" size="icon-xs" onClick={() => {
-                setEditing(row)
-                form.reset({
-                  nombre: row.contactoNombre,
-                  telefono: row.contactoTelefono,
-                  email: row.contactoEmail ?? '',
-                  parentesco: row.parentesco ?? '',
-                  esPrincipal: row.esPrincipal,
-                })
-              }}>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Editar el contacto ${row.contactoNombre}`}
+                onClick={() => {
+                  setEditing(row)
+                  form.reset({
+                    nombre: row.contactoNombre,
+                    telefono: row.contactoTelefono,
+                    email: row.contactoEmail ?? '',
+                    parentesco: row.parentesco ?? '',
+                    esPrincipal: row.esPrincipal,
+                  })
+                }}
+              >
                 <PencilIcon />
               </Button>
               <ConfirmDeleteDialog
                 trigger={
-                  <Button variant="ghost" size="icon-xs">
+                  <Button variant="ghost" size="icon-xs" aria-label={`Eliminar el contacto ${row.contactoNombre}`}>
                     <Trash2Icon />
                   </Button>
                 }
-                title="Eliminar contacto"
-                description={`¿Está seguro que desea eliminar "${row.contactoNombre}"?`}
+                title="Eliminar contacto de emergencia"
+                description={`¿Desea quitar a «${row.contactoNombre}» de los contactos de emergencia del estudiante?`}
                 onConfirm={() =>
                   removeMutation.mutate(row.id, {
-                    onError: () => toast.error('No se pudo eliminar el contacto'),
+                    onSuccess: () => {
+                      if (editing?.id === row.id) cancelEdit()
+                      toast.success('Contacto de emergencia eliminado')
+                    },
+                    onError: (error) =>
+                      toast.error(getErrorMessage(error, 'No se pudo eliminar el contacto de emergencia')),
                   })
                 }
                 isPending={removeMutation.isPending}

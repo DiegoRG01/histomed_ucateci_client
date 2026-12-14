@@ -1,10 +1,13 @@
-import { Navigate } from 'react-router-dom'
-import { useAuth } from '@/features/auth/hooks/useAuth'
-import type { Role } from '@/types/role'
 import type { ReactNode } from 'react'
+import { AccesoDenegado } from '@/components/shared/AccesoDenegado'
+import { usePermiso } from '@/features/auth/hooks/usePermiso'
+import type { Permiso } from '@/app/permissions'
 
-export function RoleGuard({ allow, children }: { allow: Role[]; children: ReactNode }) {
-  const { user } = useAuth()
-  const hasAccess = user !== null && user.roles.some((r) => allow.includes(r as Role))
-  return hasAccess ? <>{children}</> : <Navigate to="/" replace />
+/**
+ * Protege una ruta con un permiso de PERMISOS. Si el rol no lo tiene, muestra
+ * AccesoDenegado en el sitio (sin redirigir: no hay bucles posibles).
+ */
+export function RoleGuard({ permiso, children }: { permiso: Permiso; children: ReactNode }) {
+  const permitido = usePermiso(permiso)
+  return permitido ? <>{children}</> : <AccesoDenegado />
 }

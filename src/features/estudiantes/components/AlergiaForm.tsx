@@ -1,46 +1,69 @@
 import type { UseFormReturn } from 'react-hook-form'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
+import { ErrorCampo } from '@/components/shared/ErrorCampo'
+import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
 import { useMedicamentos } from '@/features/inventario/hooks/useInventario'
-import type { TipoAlergia } from '../types'
+import { SEVERIDADES, SEVERIDAD_LABELS, TIPO_ALERGIA_LABELS } from '../labels'
+import type { AlergiaCatalogo, Severidad } from '../types'
 
-type AlergiaFormValues = {
-  nombre: string
-  tipoAlergia: '' | TipoAlergia
+export type AlergiaFormValues = {
+  alergiaId: number
+  severidad: '' | Severidad
   medicamentoId: number | null
+  /** La alergia elegida es a un medicamento: el backend exige el medicamento. */
+  requiereMedicamento: boolean
 }
-
-export type { AlergiaFormValues }
 
 type AlergiaFormProps = {
   form: UseFormReturn<AlergiaFormValues, object, AlergiaFormValues>
   onSubmit: (values: AlergiaFormValues) => Promise<void>
   onCancel: () => void
   isPending: boolean
+  /** Catálogo de alergias (GET /alergias). */
+  catalogo: AlergiaCatalogo[]
+  /** Alergias ya registradas al estudiante: no se ofrecen de nuevo. */
+  alergiaIdsExcluidas: number[]
+  editando: boolean
 }
 
-const TIPOS_ALERGIA: TipoAlergia[] = ['MEDICAMENTO', 'ALIMENTO', 'AMBIENTAL', 'OTRO']
-
-const TIPO_LABELS: Record<TipoAlergia, string> = {
-  MEDICAMENTO: 'Medicamento',
-  ALIMENTO: 'Alimento',
-  AMBIENTAL: 'Ambiental',
-  OTRO: 'Otro',
-}
-
-export { TIPO_LABELS }
-
-export function AlergiaForm({ form, onSubmit, onCancel, isPending }: AlergiaFormProps) {
-  const { data: medicamentosData } = useMedicamentos.useList({ size: 100 })
-  const medicamentos = medicamentosData?.content ?? []
-  const tipoAlergia = form.watch('tipoAlergia')
+/**
+ * Alergia del estudiante elegida del catálogo (RF-01, D4) con su severidad. Si la alergia es a un
+ * medicamento, se toma el medicamento vinculado en el catálogo y se puede cambiar.
+ */
+export function AlergiaForm({
+  form,
+  onSubmit,
+  onCancel,
+  isPending,
+  catalogo,
+  alergiaIdsExcluidas,
+  editando,
+}: AlergiaFormProps) {
+  const { data: medicamentosData } = useMedicamentos()
+  const medicamentos = medicamentosData ?? []
+  const alergiaId = form.watch('alergiaId')
+  const severidad = form.watch('severidad')
   const medicamentoId = form.watch('medicamentoId')
+  const errors = form.formState.errors
+  const validarAlCambiar = { shouldValidate: form.formState.isSubmitted }
 
-  const tipoOptions: ComboboxOption[] = TIPOS_ALERGIA.map((tipo) => ({
-    value: tipo,
-    label: TIPO_LABELS[tipo],
+  const seleccionada = catalogo.find((a) => a.id === alergiaId)
+  const esDeMedicamento = form.watch('requiereMedicamento')
+
+  const alergiaOptions: ComboboxOption[] = catalogo
+    .filter((a) => a.id === alergiaId || (a.activo !== false && !alergiaIdsExcluidas.includes(a.id)))
+    .map((a) => ({
+      value: String(a.id),
+      label: a.nombre,
+      keywords: [TIPO_ALERGIA_LABELS[a.tipoAlergia] ?? a.tipoAlergia],
+    }))
+
+  const severidadOptions: ComboboxOption[] = SEVERIDADES.map((s) => ({
+    value: s,
+    label: SEVERIDAD_LABELS[s],
   }))
 
   const medicamentoOptions: ComboboxOption[] = medicamentos.map((medicamento) => ({
@@ -48,57 +71,97 @@ export function AlergiaForm({ form, onSubmit, onCancel, isPending }: AlergiaForm
     label: medicamento.nombre,
   }))
 
+  function elegirAlergia(value: string) {
+    const id = value === '' ? 0 : Number(value)
+    const entrada = catalogo.find((a) => a.id === id)
+    form.setValue('requiereMedicamento', entrada?.tipoAlergia === 'MEDICAMENTO')
+    form.setValue('alergiaId', id, validarAlCambiar)
+    form.setValue(
+      'medicamentoId',
+      entrada?.tipoAlergia === 'MEDICAMENTO' ? (entrada.medicamentoId ?? null) : null,
+      validarAlCambiar,
+    )
+  }
+
   return (
-    <form onSubmit={form.handleSubmit((v) => onSubmit(v as AlergiaFormValues))} className="space-y-4">
+    <form onSubmit={form.handleSubmit((v) => onSubmit(v))} className="space-y-4" noValidate>
+      <LeyendaObligatorios />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="alergia-nombre">Nombre</Label>
-          <Input id="alergia-nombre" {...form.register('nombre')} placeholder="Nombre de la alergia" />
-          {form.formState.errors.nombre && (
-            <p className="text-sm text-destructive">{form.formState.errors.nombre.message}</p>
+          <Label htmlFor="alergia-catalogo" required>
+            Alergia
+          </Label>
+          <Combobox
+            id="alergia-catalogo"
+            options={alergiaOptions}
+            value={alergiaId ? String(alergiaId) : ''}
+            onChange={elegirAlergia}
+            placeholder="Seleccione la alergia"
+            searchPlaceholder="Buscar alergia..."
+            emptyText="No está en el catálogo; pida que la agreguen."
+            aria-invalid={Boolean(errors.alergiaId)}
+            aria-describedby={errors.alergiaId ? 'alergia-catalogo-error' : undefined}
+          />
+          {seleccionada && (
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              Tipo:
+              <Badge variant="outline">
+                {TIPO_ALERGIA_LABELS[seleccionada.tipoAlergia] ?? seleccionada.tipoAlergia}
+              </Badge>
+            </p>
           )}
+          <ErrorCampo id="alergia-catalogo-error" mensaje={errors.alergiaId?.message} />
         </div>
 
         <div className="space-y-2">
-          <Label>Tipo de alergia</Label>
+          <Label htmlFor="alergia-severidad" required>
+            Severidad
+          </Label>
           <Combobox
-            options={tipoOptions}
-            value={tipoAlergia}
-            onChange={(value) => {
-              form.setValue('tipoAlergia', value as TipoAlergia)
-              if (value !== 'MEDICAMENTO') {
-                form.setValue('medicamentoId', null)
-              }
-            }}
-            placeholder="Seleccione un tipo"
+            id="alergia-severidad"
+            options={severidadOptions}
+            value={severidad}
+            onChange={(value) => form.setValue('severidad', value as Severidad, validarAlCambiar)}
+            placeholder="Seleccione la severidad"
+            aria-invalid={Boolean(errors.severidad)}
+            aria-describedby={errors.severidad ? 'alergia-severidad-error' : undefined}
           />
-          {form.formState.errors.tipoAlergia && (
-            <p className="text-sm text-destructive">{form.formState.errors.tipoAlergia.message}</p>
-          )}
+          <ErrorCampo id="alergia-severidad-error" mensaje={errors.severidad?.message} />
         </div>
 
-        {tipoAlergia === 'MEDICAMENTO' && (
+        {esDeMedicamento && (
           <div className="space-y-2">
-            <Label>Medicamento</Label>
+            <Label htmlFor="alergia-medicamento" required>
+              Medicamento
+            </Label>
             <Combobox
+              id="alergia-medicamento"
               options={medicamentoOptions}
               value={medicamentoId ? String(medicamentoId) : ''}
-              onChange={(value) => form.setValue('medicamentoId', value === '' ? null : Number(value))}
-              placeholder="Seleccione un medicamento"
+              onChange={(value) =>
+                form.setValue('medicamentoId', value === '' ? null : Number(value), validarAlCambiar)
+              }
+              placeholder="Seleccione el medicamento"
+              searchPlaceholder="Buscar medicamento..."
+              aria-invalid={Boolean(errors.medicamentoId)}
+              aria-describedby={errors.medicamentoId ? 'alergia-medicamento-error' : undefined}
             />
-            {form.formState.errors.medicamentoId && (
-              <p className="text-sm text-destructive">{form.formState.errors.medicamentoId.message}</p>
-            )}
+            <p className="text-xs text-muted-foreground">
+              {seleccionada?.medicamentoId
+                ? 'Se tomó del catálogo de alergias; cámbielo solo si el estudiante es alérgico a otro.'
+                : 'Indique a qué medicamento es alérgico el estudiante.'}
+            </p>
+            <ErrorCampo id="alergia-medicamento-error" mensaje={errors.medicamentoId?.message} />
           </div>
         )}
       </div>
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>
-          Cancelar
+          {editando ? 'Cancelar edición' : 'Limpiar'}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? 'Guardando...' : 'Guardar'}
+          {isPending ? 'Guardando…' : editando ? 'Guardar cambios' : 'Agregar alergia'}
         </Button>
       </div>
     </form>

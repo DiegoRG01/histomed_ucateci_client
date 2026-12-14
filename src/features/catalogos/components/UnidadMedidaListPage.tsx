@@ -16,7 +16,8 @@ import {
 import { PageHeader } from '@/components/shared/PageHeader'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
-import { mapApiErrorToForm } from '@/lib/form-errors'
+import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
+import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
 import type { ApiError } from '@/lib/api-client'
 import {
   useUnidadesMedida,
@@ -27,9 +28,9 @@ import {
 import type { UnidadMedida } from '../types'
 
 const schema = z.object({
-  nombre: z.string().min(1, 'El nombre es obligatorio'),
-  abreviatura: z.string().min(1, 'La abreviatura es obligatoria'),
-  descripcion: z.string(),
+  nombre: z.string().trim().min(1, 'Escriba el nombre de la unidad (por ejemplo, «Tableta»).'),
+  abreviatura: z.string().trim().min(1, 'Escriba la abreviatura (por ejemplo, «tab»).'),
+  descripcion: z.string().trim(),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -49,7 +50,6 @@ export function UnidadMedidaListPage() {
   })
 
   const columns: Column<UnidadMedida>[] = [
-    { header: 'ID', cell: (row) => row.id },
     { header: 'Nombre', cell: (row) => row.nombre },
     { header: 'Abreviatura', cell: (row) => row.abreviatura },
     { header: 'Descripción', cell: (row) => row.descripcion },
@@ -71,7 +71,7 @@ export function UnidadMedidaListPage() {
 
   function openEdit(row: UnidadMedida) {
     setEditing(row)
-    form.reset({ nombre: row.nombre, abreviatura: row.abreviatura, descripcion: row.descripcion })
+    form.reset({ nombre: row.nombre, abreviatura: row.abreviatura, descripcion: row.descripcion ?? '' })
     setDialogOpen(true)
   }
 
@@ -94,11 +94,11 @@ export function UnidadMedidaListPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Unidades de Medida"
+        title="Unidades de medida"
         action={
           <Button onClick={openCreate}>
             <PlusIcon className="size-4" />
-            Nueva
+            Nueva unidad
           </Button>
         }
       />
@@ -107,7 +107,7 @@ export function UnidadMedidaListPage() {
         columns={columns}
         data={data ?? []}
         isLoading={isLoading}
-        emptyMessage="No hay unidades de medida registradas"
+        emptyMessage="No hay unidades de medida. Pulse «Nueva unidad» para registrar la primera."
         rowActions={(row) => (
           <div className="flex gap-1">
             <Button
@@ -124,8 +124,14 @@ export function UnidadMedidaListPage() {
                 </Button>
               }
               title="Desactivar unidad de medida"
-              description={`¿Está seguro que desea desactivar la unidad "${row.nombre}"?`}
-              onConfirm={() => removeMutation.mutate(row.id)}
+              description={`¿Desactivar la unidad «${row.nombre}»? Ya no aparecerá al crear artículos de inventario.`}
+              onConfirm={() =>
+                removeMutation.mutate(row.id, {
+                  onSuccess: () => toast.success('Unidad de medida desactivada'),
+                  onError: (error) =>
+                    toast.error(getErrorMessage(error, 'No se pudo desactivar la unidad de medida')),
+                })
+              }
               isPending={removeMutation.isPending}
             />
           </div>
@@ -137,24 +143,39 @@ export function UnidadMedidaListPage() {
         onOpenChange={setDialogOpen}
         title={editing ? 'Editar unidad de medida' : 'Nueva unidad de medida'}
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <LeyendaObligatorios />
           <div className="space-y-2">
-            <Label htmlFor="nombre">Nombre</Label>
-            <Input id="nombre" {...form.register('nombre')} placeholder="Nombre de la unidad de medida" />
+            <Label htmlFor="nombre" required>
+              Nombre
+            </Label>
+            <Input
+              id="nombre"
+              aria-invalid={!!form.formState.errors.nombre}
+              {...form.register('nombre')}
+              placeholder="Por ejemplo, Tableta"
+            />
             {form.formState.errors.nombre && (
               <p className="text-sm text-destructive">{form.formState.errors.nombre.message}</p>
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="abreviatura">Abreviatura</Label>
-            <Input id="abreviatura" {...form.register('abreviatura')} placeholder="Abreviatura" />
+            <Label htmlFor="abreviatura" required>
+              Abreviatura
+            </Label>
+            <Input
+              id="abreviatura"
+              aria-invalid={!!form.formState.errors.abreviatura}
+              {...form.register('abreviatura')}
+              placeholder="Por ejemplo, tab"
+            />
             {form.formState.errors.abreviatura && (
               <p className="text-sm text-destructive">{form.formState.errors.abreviatura.message}</p>
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="descripcion">Descripción</Label>
-            <Input id="descripcion" {...form.register('descripcion')} placeholder="Descripción" />
+            <Label htmlFor="descripcion">Descripción (opcional)</Label>
+            <Input id="descripcion" {...form.register('descripcion')} />
             {form.formState.errors.descripcion && (
               <p className="text-sm text-destructive">{form.formState.errors.descripcion.message}</p>
             )}
@@ -164,7 +185,7 @@ export function UnidadMedidaListPage() {
               Cancelar
             </Button>
             <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-              {createMutation.isPending || updateMutation.isPending ? 'Guardando...' : 'Guardar'}
+              {createMutation.isPending || updateMutation.isPending ? 'Guardando…' : 'Guardar'}
             </Button>
           </div>
         </form>

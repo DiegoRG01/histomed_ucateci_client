@@ -1,11 +1,13 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod/v4";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 
+import { isApiError } from "@/lib/api-client";
 import { mapApiErrorToForm } from "@/lib/form-errors";
-import type { ApiError } from "@/lib/api-client";
+import { useVolver } from "@/hooks/use-volver";
+import { CLAVES_ESTUDIANTE } from "../query-keys";
 import { useEstudiantes } from "../hooks/use-estudiantes";
 import type {
   CreateEstudianteRequest,
@@ -13,44 +15,14 @@ import type {
   GrupoSanguineo,
   Sexo,
 } from "../types";
-import { EstudianteForm, type EstudianteFormValues } from "./EstudianteForm";
-
-const schema = z.object({
-  matricula: z
-    .string()
-    .regex(/^[0-9]+$/, "La matrícula debe ser un número")
-    .min(1, "La matrícula es obligatoria"),
-  cedula: z
-    .string()
-    .regex(/^[0-9]+$/, "La cédula debe ser un número")
-    .min(1, "La cédula es obligatoria"),
-  nombre: z.string().min(1, "El nombre es obligatorio"),
-  apellido: z.string().min(1, "El apellido es obligatorio"),
-  fechaNacimiento: z.string().min(1, "La fecha de nacimiento es obligatoria"),
-  sexo: z
-    .enum(["", "M", "F", "OTRO"])
-    .refine((v) => v !== "", { message: "Seleccione un sexo" }),
-  grupoSanguineo: z
-    .enum([
-      "",
-      "O_POS",
-      "O_NEG",
-      "A_POS",
-      "A_NEG",
-      "B_POS",
-      "B_NEG",
-      "AB_POS",
-      "AB_NEG",
-    ])
-    .refine((v) => v !== "", { message: "Seleccione un grupo sanguíneo" }),
-  email: z
-    .string()
-    .min(1, "El email es obligatorio")
-    .email("Ingrese un email válido"),
-  telefono: z.string(),
-  carreraId: z.number().min(1, "Seleccione una carrera"),
-  seguroMedicoId: z.number().nullable(),
-});
+import {
+  CAMPOS_IDENTIFICACION,
+  MENSAJES_IDENTIFICACION,
+  identificacionSchema,
+  ultimaFechaNacimientoIso,
+  type EstudianteFormValues,
+} from "../identificacion-schema";
+import { EstudianteForm } from "./EstudianteForm";
 
 const FORM_DEFAULT_VALUES: EstudianteFormValues = {
   matricula: "",
@@ -76,26 +48,31 @@ function resetValuesFrom(row: EstudianteResponse): EstudianteFormValues {
     sexo: row.sexo as Sexo,
     grupoSanguineo: row.grupoSanguineo as GrupoSanguineo,
     email: row.email,
-    telefono: row.telefono,
+    // El teléfono es opcional: el servidor lo envía como null si no se registró.
+    telefono: row.telefono ?? "",
     carreraId: row.carreraId,
     seguroMedicoId: row.seguroMedicoId,
   };
 }
 
-type DatosPersonalesTabProps = {
+type IdentificacionTabProps = {
   estudiante: EstudianteResponse | null;
-  onCreated: (result: EstudianteResponse) => void;
+  /** Se llama tras registrar o actualizar la identificación. */
+  onGuardado: (result: EstudianteResponse) => void;
 };
 
-export function DatosPersonalesTab({
+/** Pestaña «Identificación» del estudiante (RF-01). */
+export function IdentificacionTab({
   estudiante,
-  onCreated,
-}: DatosPersonalesTabProps) {
+  onGuardado,
+}: IdentificacionTabProps) {
+  const queryClient = useQueryClient();
+  const volver = useVolver("/estudiantes");
   const createMutation = useEstudiantes.useCreate();
   const updateMutation = useEstudiantes.useUpdate();
 
   const form = useForm<EstudianteFormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(identificacionSchema),
     defaultValues: estudiante
       ? resetValuesFrom(estudiante)
       : FORM_DEFAULT_VALUES,
@@ -126,18 +103,40 @@ export function DatosPersonalesTab({
           id: estudiante.id,
           body,
         });
-        toast.success("Estudiante actualizado");
+        toast.success("Identificación del estudiante actualizada");
         form.reset(resetValuesFrom(updated));
-        onCreated(updated);
+        onGuardado(updated);
       } else {
         const created = await createMutation.mutateAsync(body);
+        queryClient.setQueryData(CLAVES_ESTUDIANTE.estudiante(created.id), created);
         toast.success(
-          "Estudiante creado. Ahora puede completar sus referencias e historial clínico.",
+          "Estudiante registrado. Ahora registre sus alergias, condiciones preexistentes y contactos de emergencia.",
         );
-        onCreated(created);
+        onGuardado(created);
       }
     } catch (error) {
-      mapApiErrorToForm(error as ApiError, form.setError);
+      // 409: matrícula o cédula repetida. Se marca el campo para que se vea qué corregir. Se busca
+      // «con la matrícula» / «con la cédula» porque el mensaje de cédula repetida también menciona la
+      // matrícula (en «búsquelo por nombre o matrícula») y el 409 genérico habla de «matrículas».
+      if (isApiError(error) && error.status === 409 && !error.fieldErrors?.length) {
+        if (/con la matr[ií]cula/i.test(error.message)) {
+          form.setError(
+            "matricula",
+            { message: MENSAJES_IDENTIFICACION.matriculaRepetida },
+            { shouldFocus: true },
+          );
+          return;
+        }
+        if (/con la c[eé]dula/i.test(error.message)) {
+          form.setError(
+            "cedula",
+            { message: MENSAJES_IDENTIFICACION.cedulaRepetida },
+            { shouldFocus: true },
+          );
+          return;
+        }
+      }
+      mapApiErrorToForm(error, form.setError, CAMPOS_IDENTIFICACION);
     }
   }
 
@@ -145,8 +144,9 @@ export function DatosPersonalesTab({
     <EstudianteForm
       form={form}
       onSubmit={onSubmit}
-      onCancel={() => history.back()}
+      onCancel={volver}
       isPending={createMutation.isPending || updateMutation.isPending}
+      fechaMaxima={ultimaFechaNacimientoIso()}
     />
   );
 }

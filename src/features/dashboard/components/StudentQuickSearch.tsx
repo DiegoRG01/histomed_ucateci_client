@@ -5,6 +5,7 @@ import { SearchIcon } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { getErrorMessage } from '@/lib/form-errors'
 import {
   Popover,
   PopoverAnchor,
@@ -25,7 +26,7 @@ export function StudentQuickSearch() {
     return () => clearTimeout(timeout)
   }, [filtro])
 
-  const { data, isLoading, isFetching, isError, refetch } = useEstudianteSearch(debouncedFiltro)
+  const { data, isLoading, isFetching, isError, error, refetch } = useEstudianteSearch(debouncedFiltro)
   const resultados = data?.content ?? []
 
   function handleSelect(estudianteId: number) {
@@ -69,11 +70,13 @@ export function StudentQuickSearch() {
       >
         {debouncedFiltro.length < 2 ? (
           <p className="p-4 text-sm text-muted-foreground">
-            Escribe al menos 2 caracteres para buscar
+            Escriba al menos 2 caracteres para buscar.
           </p>
         ) : isError ? (
           <div className="space-y-2 p-4">
-            <p className="text-sm text-destructive">No se pudo completar la búsqueda</p>
+            <p className="text-sm text-destructive">
+              {getErrorMessage(error, 'No se pudo completar la búsqueda')}
+            </p>
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
               Reintentar
             </Button>
@@ -86,7 +89,7 @@ export function StudentQuickSearch() {
           </div>
         ) : resultados.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
-            No se encontraron estudiantes
+            No se encontraron estudiantes. Revise lo escrito o busque por matrícula.
           </p>
         ) : (
           <ul

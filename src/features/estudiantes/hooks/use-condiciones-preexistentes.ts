@@ -1,0 +1,20 @@
+import { createCrudHooks } from '@/lib/crud-hooks-factory'
+import type {
+  CondicionPreexistenteEstudianteRequest,
+  CondicionPreexistenteEstudianteResponse,
+} from '../types'
+import { condicionesPreexistentesApi } from '../api/condiciones-preexistentes-api'
+import { CLAVES_ESTUDIANTE, clavesDerivadas } from '../query-keys'
+
+export function useCondicionesPreexistentes(estudianteId: number) {
+  return createCrudHooks<
+    CondicionPreexistenteEstudianteResponse,
+    CondicionPreexistenteEstudianteRequest,
+    CondicionPreexistenteEstudianteRequest,
+    CondicionPreexistenteEstudianteResponse[]
+  >(
+    CLAVES_ESTUDIANTE.condicionesPreexistentes(estudianteId),
+    condicionesPreexistentesApi(estudianteId),
+    { invalidarTambien: clavesDerivadas(estudianteId) },
+  )
+}

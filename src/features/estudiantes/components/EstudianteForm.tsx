@@ -1,28 +1,21 @@
+import type { ReactNode } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import {
-  Combobox,
-  type ComboboxOption,
-} from "@/components/ui/combobox";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import { ErrorCampo } from "@/components/shared/ErrorCampo";
+import { LeyendaObligatorios } from "@/components/shared/LeyendaObligatorios";
 import { useCarreras } from "@/features/catalogos/hooks/useCarreras";
 import { useSegurosMedicos } from "@/features/catalogos/hooks/useSegurosMedicos";
+import {
+  SEXOS,
+  SEXO_LABELS,
+  TIPOS_SANGRE,
+  TIPO_SANGRE_LABELS,
+} from "../labels";
+import type { EstudianteFormValues } from "../identificacion-schema";
 import type { GrupoSanguineo, Sexo } from "../types";
-
-type EstudianteFormValues = {
-  matricula: string;
-  cedula: string;
-  nombre: string;
-  apellido: string;
-  fechaNacimiento: string;
-  sexo: "" | Sexo;
-  grupoSanguineo: "" | GrupoSanguineo;
-  email: string;
-  telefono: string;
-  carreraId: number;
-  seguroMedicoId: number | null;
-};
 
 export type { EstudianteFormValues };
 
@@ -31,46 +24,69 @@ type EstudianteFormProps = {
   onSubmit: (values: EstudianteFormValues) => Promise<void>;
   onCancel: () => void;
   isPending: boolean;
+  /** Fecha máxima de nacimiento (ayer, en formato AAAA-MM-DD). */
+  fechaMaxima: string;
 };
 
-const SEXOS: { label: string; value: Sexo }[] = [
-  { label: "Masculino", value: "M" },
-  { label: "Femenino", value: "F" },
-  { label: "Otro", value: "OTRO" },
-];
-const GRUPOS_SANGUINEOS: GrupoSanguineo[] = [
-  "O_POS",
-  "O_NEG",
-  "A_POS",
-  "A_NEG",
-  "B_POS",
-  "B_NEG",
-  "AB_POS",
-  "AB_NEG",
-];
+const SEXO_OPTIONS: ComboboxOption[] = SEXOS.map((sexo) => ({
+  value: sexo,
+  label: SEXO_LABELS[sexo],
+}));
 
+const TIPO_SANGRE_OPTIONS: ComboboxOption[] = TIPOS_SANGRE.map((tipo) => ({
+  value: tipo,
+  label: TIPO_SANGRE_LABELS[tipo],
+}));
+
+function Campo({
+  id,
+  etiqueta,
+  obligatorio = false,
+  error,
+  children,
+}: {
+  id: string;
+  etiqueta: string;
+  obligatorio?: boolean;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id} required={obligatorio}>
+        {etiqueta}
+      </Label>
+      {children}
+      <ErrorCampo id={`${id}-error`} mensaje={error} />
+    </div>
+  );
+}
+
+/** aria-invalid y el vínculo con el mensaje de error del campo. */
+function aria(id: string, error?: string) {
+  return {
+    "aria-invalid": Boolean(error),
+    "aria-describedby": error ? `${id}-error` : undefined,
+  };
+}
+
+/**
+ * Identificación del estudiante (RF-01). El tipo de sangre va al principio porque es un dato
+ * crítico. Los obligatorios coinciden con el esquema de identificacion-schema.ts y con el backend.
+ */
 export function EstudianteForm({
   form,
   onSubmit,
   onCancel,
   isPending,
+  fechaMaxima,
 }: EstudianteFormProps) {
   const { data: carrerasData } = useCarreras();
   const carreras = carrerasData ?? [];
   const { data: segurosData } = useSegurosMedicos();
   const seguros = segurosData ?? [];
-
-  const sexoOptions: ComboboxOption[] = SEXOS.map((sexo) => ({
-    value: sexo.value,
-    label: sexo.label,
-  }));
-
-  const grupoSanguineoOptions: ComboboxOption[] = GRUPOS_SANGUINEOS.map(
-    (grupo) => ({
-      value: grupo,
-      label: grupo,
-    }),
-  );
+  const errors = form.formState.errors;
+  const validarAlCambiar = { shouldValidate: form.formState.isSubmitted };
 
   const carreraOptions: ComboboxOption[] = carreras.map((carrera) => ({
     value: String(carrera.id),
@@ -85,180 +101,210 @@ export function EstudianteForm({
     })),
   ];
 
+  const carreraId = form.watch("carreraId");
+  const seguroMedicoId = form.watch("seguroMedicoId");
+
   return (
     <form
       onSubmit={form.handleSubmit((v) => onSubmit(v as EstudianteFormValues))}
       className="space-y-4"
+      noValidate
     >
+      <LeyendaObligatorios />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="matricula">Matrícula</Label>
+        <Campo
+          id="matricula"
+          etiqueta="Matrícula"
+          obligatorio
+          error={errors.matricula?.message}
+        >
           <Input
             id="matricula"
             {...form.register("matricula")}
-            placeholder="Matrícula"
+            placeholder="Por ejemplo, 20240123"
+            autoComplete="off"
+            {...aria("matricula", errors.matricula?.message)}
           />
-          {form.formState.errors.matricula && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.matricula.message}
-            </p>
-          )}
-        </div>
+        </Campo>
 
-        <div className="space-y-2">
-          <Label htmlFor="cedula">Cédula</Label>
-          <Input
-            id="cedula"
-            {...form.register("cedula")}
-            placeholder="Cédula"
-          />
-          {form.formState.errors.cedula && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.cedula.message}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="nombre">Nombre</Label>
+        <Campo
+          id="nombre"
+          etiqueta="Nombre"
+          obligatorio
+          error={errors.nombre?.message}
+        >
           <Input
             id="nombre"
             {...form.register("nombre")}
-            placeholder="Nombre"
+            placeholder="Por ejemplo, María"
+            autoComplete="off"
+            {...aria("nombre", errors.nombre?.message)}
           />
-          {form.formState.errors.nombre && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.nombre.message}
-            </p>
-          )}
-        </div>
+        </Campo>
 
-        <div className="space-y-2">
-          <Label htmlFor="apellido">Apellido</Label>
+        <Campo
+          id="apellido"
+          etiqueta="Apellido"
+          obligatorio
+          error={errors.apellido?.message}
+        >
           <Input
             id="apellido"
             {...form.register("apellido")}
-            placeholder="Apellido"
+            placeholder="Por ejemplo, Pérez Gómez"
+            autoComplete="off"
+            {...aria("apellido", errors.apellido?.message)}
           />
-          {form.formState.errors.apellido && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.apellido.message}
-            </p>
-          )}
-        </div>
+        </Campo>
 
-        <div className="space-y-2">
-          <Label htmlFor="fechaNacimiento">
-            Fecha de nacimiento (DD/MM/AAAA)
-          </Label>
+        <Campo
+          id="grupoSanguineo"
+          etiqueta="Tipo de sangre"
+          obligatorio
+          error={errors.grupoSanguineo?.message}
+        >
+          <Combobox
+            id="grupoSanguineo"
+            options={TIPO_SANGRE_OPTIONS}
+            value={form.watch("grupoSanguineo")}
+            onChange={(value) =>
+              form.setValue(
+                "grupoSanguineo",
+                value as GrupoSanguineo,
+                validarAlCambiar,
+              )
+            }
+            placeholder="Seleccione el tipo de sangre"
+            searchPlaceholder="Buscar tipo de sangre..."
+            emptyText="No hay tipos de sangre con ese valor."
+            {...aria("grupoSanguineo", errors.grupoSanguineo?.message)}
+          />
+        </Campo>
+
+        <Campo
+          id="cedula"
+          etiqueta="Cédula"
+          obligatorio
+          error={errors.cedula?.message}
+        >
+          <Input
+            id="cedula"
+            {...form.register("cedula")}
+            placeholder="Por ejemplo, 001-1234567-8"
+            autoComplete="off"
+            {...aria("cedula", errors.cedula?.message)}
+          />
+        </Campo>
+
+        <Campo
+          id="fechaNacimiento"
+          etiqueta="Fecha de nacimiento"
+          obligatorio
+          error={errors.fechaNacimiento?.message}
+        >
           <Input
             id="fechaNacimiento"
             type="date"
+            max={fechaMaxima}
             {...form.register("fechaNacimiento")}
+            {...aria("fechaNacimiento", errors.fechaNacimiento?.message)}
           />
-          {form.formState.errors.fechaNacimiento && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.fechaNacimiento.message}
-            </p>
-          )}
-        </div>
+        </Campo>
 
-        <div className="space-y-2">
-          <Label>Sexo</Label>
+        <Campo
+          id="sexo"
+          etiqueta="Sexo"
+          obligatorio
+          error={errors.sexo?.message}
+        >
           <Combobox
-            options={sexoOptions}
+            id="sexo"
+            options={SEXO_OPTIONS}
             value={form.watch("sexo")}
-            onChange={(value) => form.setValue("sexo", value as Sexo)}
-            placeholder="Seleccione un sexo"
-          />
-          {form.formState.errors.sexo && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.sexo.message}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <Label>Grupo sanguíneo</Label>
-          <Combobox
-            options={grupoSanguineoOptions}
-            value={form.watch("grupoSanguineo")}
             onChange={(value) =>
-              form.setValue("grupoSanguineo", value as GrupoSanguineo)
+              form.setValue("sexo", value as Sexo, validarAlCambiar)
             }
-            placeholder="Seleccione un grupo sanguíneo"
+            placeholder="Seleccione el sexo"
+            searchPlaceholder="Buscar..."
+            emptyText="No hay opciones con ese texto."
+            {...aria("sexo", errors.sexo?.message)}
           />
-          {form.formState.errors.grupoSanguineo && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.grupoSanguineo.message}
-            </p>
-          )}
-        </div>
+        </Campo>
 
-        <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+        <Campo
+          id="email"
+          etiqueta="Correo electrónico"
+          obligatorio
+          error={errors.email?.message}
+        >
           <Input
             id="email"
             type="email"
             {...form.register("email")}
-            placeholder="correo@ejemplo.com"
+            placeholder="Por ejemplo, nombre@dominio.com"
+            autoComplete="off"
+            {...aria("email", errors.email?.message)}
           />
-          {form.formState.errors.email && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.email.message}
-            </p>
-          )}
-        </div>
+        </Campo>
 
-        <div className="space-y-2">
-          <Label htmlFor="telefono">Teléfono</Label>
+        <Campo
+          id="telefono"
+          etiqueta="Teléfono"
+          error={errors.telefono?.message}
+        >
           <Input
             id="telefono"
+            type="tel"
+            inputMode="tel"
             {...form.register("telefono")}
-            placeholder="Teléfono (opcional)"
+            placeholder="Opcional; por ejemplo, 809-555-0101"
+            autoComplete="off"
+            {...aria("telefono", errors.telefono?.message)}
           />
-        </div>
+        </Campo>
 
-        <div className="space-y-2">
-          <Label>Carrera</Label>
+        <Campo
+          id="carreraId"
+          etiqueta="Carrera"
+          obligatorio
+          error={errors.carreraId?.message}
+        >
           <Combobox
+            id="carreraId"
             options={carreraOptions}
-            value={
-              form.watch("carreraId") ? String(form.watch("carreraId")) : ""
+            value={carreraId ? String(carreraId) : ""}
+            onChange={(value) =>
+              form.setValue("carreraId", Number(value), validarAlCambiar)
             }
-            onChange={(value) => form.setValue("carreraId", Number(value))}
-            placeholder="Seleccione una carrera"
+            placeholder="Seleccione la carrera"
+            searchPlaceholder="Buscar carrera..."
+            emptyText="No hay carreras con ese nombre."
+            {...aria("carreraId", errors.carreraId?.message)}
           />
-          {form.formState.errors.carreraId && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.carreraId.message}
-            </p>
-          )}
-        </div>
+        </Campo>
 
-        <div className="space-y-2">
-          <Label>Seguro médico</Label>
+        <Campo
+          id="seguroMedicoId"
+          etiqueta="Seguro médico"
+          error={errors.seguroMedicoId?.message}
+        >
           <Combobox
+            id="seguroMedicoId"
             options={seguroMedicoOptions}
-            value={
-              form.watch("seguroMedicoId")
-                ? String(form.watch("seguroMedicoId"))
-                : ""
-            }
+            value={seguroMedicoId ? String(seguroMedicoId) : ""}
             onChange={(value) =>
               form.setValue(
                 "seguroMedicoId",
                 value === "" ? null : Number(value),
+                validarAlCambiar,
               )
             }
             placeholder="Sin seguro médico"
+            searchPlaceholder="Buscar seguro..."
+            emptyText="No hay seguros con ese nombre."
+            {...aria("seguroMedicoId", errors.seguroMedicoId?.message)}
           />
-          {form.formState.errors.seguroMedicoId && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.seguroMedicoId.message}
-            </p>
-          )}
-        </div>
+        </Campo>
       </div>
 
       <div className="flex justify-end gap-2">
@@ -266,7 +312,7 @@ export function EstudianteForm({
           Cancelar
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? "Guardando..." : "Guardar"}
+          {isPending ? "Guardando…" : "Guardar identificación"}
         </Button>
       </div>
     </form>

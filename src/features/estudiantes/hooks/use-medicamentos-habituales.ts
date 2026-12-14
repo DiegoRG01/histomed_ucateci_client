@@ -1,6 +1,7 @@
 import { createCrudHooks } from '@/lib/crud-hooks-factory'
 import type { MedicamentoHabitualRequest, MedicamentoHabitualResponse } from '../types'
 import { medicamentosHabitualesApi } from '../api/medicamentos-habituales-api'
+import { CLAVES_ESTUDIANTE } from '../query-keys'
 
 export function useMedicamentosHabituales(estudianteId: number) {
   return createCrudHooks<
@@ -8,5 +9,5 @@ export function useMedicamentosHabituales(estudianteId: number) {
     MedicamentoHabitualRequest,
     MedicamentoHabitualRequest,
     MedicamentoHabitualResponse[]
-  >(`estudiantes/${estudianteId}/medicamentos`, medicamentosHabitualesApi(estudianteId))
+  >(CLAVES_ESTUDIANTE.medicamentosHabituales(estudianteId), medicamentosHabitualesApi(estudianteId))
 }

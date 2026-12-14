@@ -1,8 +1,16 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import type { ReactNode } from 'react'
+import { SinRolValido } from './SinRolValido'
+import { rutaDeRetorno } from '@/lib/retorno-login'
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth()
-  return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />
+  const { isAuthenticated, user } = useAuth()
+  const location = useLocation()
+  if (!isAuthenticated || !user) {
+    const desde = rutaDeRetorno(location.pathname)
+    return <Navigate to="/login" replace state={desde ? { desde } : undefined} />
+  }
+  if (!user.rol) return <SinRolValido />
+  return <>{children}</>
 }

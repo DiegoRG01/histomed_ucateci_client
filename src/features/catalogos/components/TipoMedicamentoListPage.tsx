@@ -16,7 +16,8 @@ import {
 import { PageHeader } from '@/components/shared/PageHeader'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
-import { mapApiErrorToForm } from '@/lib/form-errors'
+import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
+import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
 import type { ApiError } from '@/lib/api-client'
 import {
   useTiposMedicamento,
@@ -27,7 +28,7 @@ import {
 import type { TipoMedicamento } from '../types'
 
 const schema = z.object({
-  nombre: z.string().min(1, 'El nombre es obligatorio'),
+  nombre: z.string().trim().min(1, 'Escriba el nombre del tipo de medicamento (por ejemplo, «Analgésico»).'),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -47,7 +48,6 @@ export function TipoMedicamentoListPage() {
   })
 
   const columns: Column<TipoMedicamento>[] = [
-    { header: 'ID', cell: (row) => row.id },
     { header: 'Nombre', cell: (row) => row.nombre },
     {
       header: 'Estado',
@@ -90,20 +90,20 @@ export function TipoMedicamentoListPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tipos de Medicamento"
+        title="Tipos de medicamento"
         action={
           <Button onClick={openCreate}>
             <PlusIcon className="size-4" />
-            Nuevo
+            Nuevo tipo
           </Button>
         }
       />
 
       <DataTable
         columns={columns}
-        data={data?.content ?? []}
+        data={data ?? []}
         isLoading={isLoading}
-        emptyMessage="No hay tipos de medicamento registrados"
+        emptyMessage="No hay tipos de medicamento. Pulse «Nuevo tipo» para registrar el primero."
         rowActions={(row) => (
           <div className="flex gap-1">
             <Button
@@ -120,8 +120,14 @@ export function TipoMedicamentoListPage() {
                 </Button>
               }
               title="Desactivar tipo de medicamento"
-              description={`¿Está seguro que desea desactivar "${row.nombre}"?`}
-              onConfirm={() => removeMutation.mutate(row.id)}
+              description={`¿Desactivar «${row.nombre}»? Ya no aparecerá al crear artículos de inventario.`}
+              onConfirm={() =>
+                removeMutation.mutate(row.id, {
+                  onSuccess: () => toast.success('Tipo de medicamento desactivado'),
+                  onError: (error) =>
+                    toast.error(getErrorMessage(error, 'No se pudo desactivar el tipo de medicamento')),
+                })
+              }
               isPending={removeMutation.isPending}
             />
           </div>
@@ -133,10 +139,18 @@ export function TipoMedicamentoListPage() {
         onOpenChange={setDialogOpen}
         title={editing ? 'Editar tipo de medicamento' : 'Nuevo tipo de medicamento'}
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <LeyendaObligatorios />
           <div className="space-y-2">
-            <Label htmlFor="nombre">Nombre</Label>
-            <Input id="nombre" {...form.register('nombre')} placeholder="Nombre del tipo de medicamento" />
+            <Label htmlFor="nombre" required>
+              Nombre
+            </Label>
+            <Input
+              id="nombre"
+              aria-invalid={!!form.formState.errors.nombre}
+              {...form.register('nombre')}
+              placeholder="Por ejemplo, Analgésico"
+            />
             {form.formState.errors.nombre && (
               <p className="text-sm text-destructive">{form.formState.errors.nombre.message}</p>
             )}
@@ -146,7 +160,7 @@ export function TipoMedicamentoListPage() {
               Cancelar
             </Button>
             <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-              {createMutation.isPending || updateMutation.isPending ? 'Guardando...' : 'Guardar'}
+              {createMutation.isPending || updateMutation.isPending ? 'Guardando…' : 'Guardar'}
             </Button>
           </div>
         </form>

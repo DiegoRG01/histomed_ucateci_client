@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -13,17 +12,32 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { LeyendaObligatorios } from "@/components/shared/LeyendaObligatorios";
 import { useLogin } from "../hooks/useLogin";
-import type { ApiError } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/form-errors";
+import { isApiError, MENSAJES_ERROR } from "@/lib/api-client";
 
 const loginSchema = z.object({
-  username: z.string().min(1, "El usuario es obligatorio"),
-  password: z.string().min(1, "La contraseña es obligatoria"),
+  username: z.string().trim().min(1, "Escriba su nombre de usuario."),
+  password: z.string().min(1, "Escriba su contraseña."),
 });
 type LoginFormValues = z.infer<typeof loginSchema>;
 
+/**
+ * Mensaje del intento fallido (RNF-08, C3): dice qué pasó y cómo seguir.
+ * - 401: el del servidor (credenciales incorrectas o cuenta desactivada), que ya dice cómo corregir.
+ * - Sin respuesta (status 0) o 5xx: los textos del cliente para conexión y servidor.
+ */
+function mensajeDeLogin(error: unknown): string {
+  if (isApiError(error)) {
+    if (error.status === 0) return MENSAJES_ERROR.red;
+    if (error.status >= 500) return MENSAJES_ERROR.servidor;
+    if (error.status === 401) return error.message.trim() || MENSAJES_ERROR.credenciales;
+  }
+  return getErrorMessage(error);
+}
+
 export function LoginForm() {
-  const [showPassword, setShowPassword] = useState(false);
   const mutation = useLogin();
 
   const form = useForm<LoginFormValues>({
@@ -31,8 +45,7 @@ export function LoginForm() {
     defaultValues: { username: "", password: "" },
   });
 
-  const serverError = mutation.error as unknown as ApiError | undefined;
-  const invalidCredentials = serverError?.status === 401;
+  const errorLogin = mutation.error ? mensajeDeLogin(mutation.error) : null;
 
   function onSubmit(values: LoginFormValues) {
     mutation.mutate(values);
@@ -40,13 +53,14 @@ export function LoginForm() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <LeyendaObligatorios />
         <FormField
           control={form.control}
           name="username"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Usuario</FormLabel>
+              <FormLabel required>Nombre de usuario</FormLabel>
               <FormControl>
                 <Input autoComplete="username" {...field} />
               </FormControl>
@@ -59,34 +73,19 @@ export function LoginForm() {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Contraseña</FormLabel>
+              <FormLabel required>Contraseña</FormLabel>
               <FormControl>
-                <div className="relative">
-                  <Input
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    {...field}
-                  />
-                  <button
-                    type="button"
-                    aria-label={
-                      showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
-                    }
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
+                {/* B5: la contraseña nunca se muestra en pantalla; no hay botón para revelarla. */}
+                <Input type="password" autoComplete="current-password" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
 
-        {invalidCredentials && (
+        {errorLogin && (
           <p role="alert" className="text-sm text-destructive">
-            Usuario o contraseña incorrectos.
+            {errorLogin}
           </p>
         )}
 

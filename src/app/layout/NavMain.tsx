@@ -5,6 +5,7 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -19,9 +20,10 @@ import {
 } from '@/components/ui/collapsible'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { navSections, type NavChildItem, type NavItem } from './nav-config'
+import { puede } from '@/app/permissions'
 import type { Role } from '@/types/role'
 
-type NavLeafItem = NavItem & { path: string }
+type NavLeafItem = NavItem & { path: string; permiso: NonNullable<NavItem['permiso']> }
 type NavParentItem = NavItem & { children: NavChildItem[] }
 
 type VisibleSection = {
@@ -29,26 +31,22 @@ type VisibleSection = {
   items: (NavLeafItem | NavParentItem)[]
 }
 
-function hasAnyRole(userRoles: Role[], itemRoles: Role[]) {
-  return itemRoles.some((role) => userRoles.includes(role))
-}
+const PROXIMAMENTE = 'Próximamente'
 
 function isLeafItem(item: NavItem): item is NavLeafItem {
-  return !item.children && item.path != null
+  return !item.children && item.path != null && item.permiso != null
 }
 
-function getVisibleSections(userRoles: Role[]): VisibleSection[] {
+function getVisibleSections(rol: Role | null): VisibleSection[] {
   return navSections
     .map((section) => ({
       ...section,
       items: section.items.flatMap((item): (NavLeafItem | NavParentItem)[] => {
         if (item.children) {
-          const children = item.children.filter((child) =>
-            hasAnyRole(userRoles, child.roles)
-          )
+          const children = item.children.filter((child) => puede(rol, child.permiso))
           return children.length > 0 ? [{ ...item, children }] : []
         }
-        return isLeafItem(item) && hasAnyRole(userRoles, item.roles)
+        return isLeafItem(item) && puede(rol, item.permiso)
           ? [item]
           : []
       }),
@@ -73,13 +71,19 @@ function FlatItem({ item, pathname, onNavigate }: FlatItemProps) {
       <SidebarMenuButton
         asChild
         isActive={isPathActive(item.path, pathname)}
-        tooltip={item.label}
+        className={item.proximamente ? 'pr-24' : undefined}
+        tooltip={item.proximamente ? `${item.label} (${PROXIMAMENTE.toLowerCase()})` : item.label}
       >
         <NavLink to={item.path} end={item.path === '/'} onClick={onNavigate}>
           <item.icon />
           <span>{item.label}</span>
         </NavLink>
       </SidebarMenuButton>
+      {item.proximamente ? (
+        <SidebarMenuBadge className="text-[10px] font-normal text-muted-foreground">
+          {PROXIMAMENTE}
+        </SidebarMenuBadge>
+      ) : null}
     </SidebarMenuItem>
   )
 }
@@ -126,7 +130,12 @@ function CollapsibleItem({
                   isActive={isPathActive(child.path, pathname)}
                 >
                   <NavLink to={child.path} onClick={onNavigate}>
-                    {child.label}
+                    <span>{child.label}</span>
+                    {child.proximamente ? (
+                      <span className="ml-auto text-[10px] text-muted-foreground">
+                        {PROXIMAMENTE}
+                      </span>
+                    ) : null}
                   </NavLink>
                 </SidebarMenuSubButton>
               </SidebarMenuSubItem>
@@ -142,7 +151,7 @@ export function NavMain() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const { isMobile, setOpenMobile } = useSidebar()
-  const sections = getVisibleSections((user?.roles ?? []) as Role[])
+  const sections = getVisibleSections(user?.rol ?? null)
 
   const handleNavigate = () => {
     if (isMobile) setOpenMobile(false)

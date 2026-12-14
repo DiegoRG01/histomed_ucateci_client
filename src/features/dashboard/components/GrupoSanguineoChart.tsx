@@ -1,6 +1,8 @@
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+import { getErrorMessage } from '@/lib/form-errors'
+import { etiquetaTipoSangre } from '@/features/estudiantes/labels'
 import { useDistribucionGrupoSanguineo } from '../hooks/use-dashboard-queries'
 
 const CHART_COLORS = [
@@ -15,7 +17,7 @@ const CHART_COLORS = [
 ]
 
 export function GrupoSanguineoChart() {
-  const { data, isLoading, isError, refetch } = useDistribucionGrupoSanguineo()
+  const { data, isLoading, isError, error, refetch } = useDistribucionGrupoSanguineo()
 
   const total = data?.reduce((acc, item) => acc + item.cantidad, 0) ?? 0
   let acumulado = 0
@@ -30,7 +32,7 @@ export function GrupoSanguineoChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Distribución grupo sanguíneo</CardTitle>
+        <CardTitle>Distribución por tipo de sangre</CardTitle>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -43,20 +45,22 @@ export function GrupoSanguineoChart() {
           </div>
         ) : isError ? (
           <div className="space-y-2">
-            <p className="text-sm text-destructive">No se pudo cargar el gráfico</p>
+            <p className="text-sm text-destructive">
+              {getErrorMessage(error, 'No se pudo cargar el gráfico')}
+            </p>
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               Reintentar
             </Button>
           </div>
         ) : (data?.length ?? 0) === 0 ? (
-          <p className="text-sm text-muted-foreground">Sin datos de grupo sanguíneo</p>
+          <p className="text-sm text-muted-foreground">Todavía no hay estudiantes con tipo de sangre registrado.</p>
         ) : (
           <div className="flex flex-wrap items-center gap-6">
             <div
               className="size-32 shrink-0 rounded-full"
               style={{ background: `conic-gradient(${gradiente.join(', ')})` }}
               role="img"
-              aria-label="Distribución de grupos sanguíneos"
+              aria-label="Distribución por tipo de sangre"
             />
             <ul className="min-w-40 flex-1 space-y-1.5 text-sm">
               {data?.map((item, index) => {
@@ -71,7 +75,7 @@ export function GrupoSanguineoChart() {
                         className="size-3 rounded-full"
                         style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
                       />
-                      {item.grupoSanguineo}
+                      {etiquetaTipoSangre(item.grupoSanguineo)}
                     </span>
                     <span className="text-muted-foreground">
                       {item.cantidad} ({pct}%)

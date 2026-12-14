@@ -10,8 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
-import { mapApiErrorToForm } from '@/lib/form-errors'
-import type { ApiError } from '@/lib/api-client'
+import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
 import { useMedicamentosHabituales } from '../hooks/use-medicamentos-habituales'
 import type { MedicamentoHabitualRequest, MedicamentoHabitualResponse } from '../types'
 import {
@@ -19,10 +18,13 @@ import {
   type MedicamentoHabitualFormValues,
 } from './MedicamentoHabitualForm'
 
+const MENSAJE_MEDICAMENTO =
+  'Seleccione en la lista el medicamento que el estudiante toma habitualmente.'
+
 const medicamentoHabitualSchema = z.object({
   medicamentoId: z
-    .number({ message: 'Seleccione un medicamento' })
-    .min(1, 'Seleccione un medicamento'),
+    .number({ message: MENSAJE_MEDICAMENTO })
+    .min(1, MENSAJE_MEDICAMENTO),
   dosis: z.string(),
   frecuencia: z.string(),
 })
@@ -74,12 +76,12 @@ export function MedicamentosHabitualesSection({ estudianteId }: MedicamentosHabi
         toast.success('Medicamento habitual actualizado')
       } else {
         await createMutation.mutateAsync(body)
-        toast.success('Medicamento habitual agregado')
+        toast.success('Medicamento habitual agregado a la historia clínica')
       }
       setEditing(null)
       form.reset(FORM_DEFAULT_VALUES)
     } catch (error) {
-      mapApiErrorToForm(error as ApiError, form.setError)
+      mapApiErrorToForm(error, form.setError, ['medicamentoId', 'dosis', 'frecuencia'])
     }
   }
 
@@ -94,13 +96,14 @@ export function MedicamentosHabitualesSection({ estudianteId }: MedicamentosHabi
           onSubmit={onSubmit}
           onCancel={cancelEdit}
           isPending={createMutation.isPending || updateMutation.isPending}
+          editando={editing !== null}
         />
 
         <DataTable
           columns={columns}
           data={data ?? []}
           isLoading={isLoading}
-          emptyMessage="No hay medicamentos habituales registrados"
+          emptyMessage="Sin medicamentos habituales registrados."
           rowActions={(row) => (
             <div className="flex gap-1">
               <Button variant="ghost" size="icon-xs" onClick={() => {
@@ -120,10 +123,11 @@ export function MedicamentosHabitualesSection({ estudianteId }: MedicamentosHabi
                   </Button>
                 }
                 title="Eliminar medicamento habitual"
-                description={`¿Está seguro que desea eliminar "${row.medicamentoNombre}"?`}
+                description={`¿Desea eliminar «${row.medicamentoNombre}» de los medicamentos habituales del estudiante?`}
                 onConfirm={() =>
                   removeMutation.mutate(row.id, {
-                    onError: () => toast.error('No se pudo eliminar el medicamento habitual'),
+                    onError: (error) =>
+                      toast.error(getErrorMessage(error, 'No se pudo eliminar el medicamento habitual')),
                   })
                 }
                 isPending={removeMutation.isPending}

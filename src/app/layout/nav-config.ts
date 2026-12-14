@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  LayoutDashboard,
+  House,
   GraduationCap,
   Eye,
   Heart,
@@ -11,19 +11,28 @@ import {
   LayoutGrid,
   Shield,
 } from 'lucide-react'
-import type { Role } from '@/types/role'
+import type { Permiso } from '@/app/permissions'
 
+/**
+ * Menú por rol (D3). Cada entrada declara el permiso de PERMISOS que la habilita; NavMain
+ * filtra con puede(). `proximamente` marca los módulos que hoy solo son un marcador de
+ * posición: se muestran únicamente al rol dueño del módulo, con la etiqueta «Próximamente».
+ * La página de aterrizaje del estudiante (/mi-historia) no tiene entrada en el menú.
+ */
 export type NavChildItem = {
   label: string
   path: string
-  roles: Role[]
+  permiso: Permiso
+  proximamente?: boolean
 }
 
 export type NavItem = {
   label: string
   path?: string
   icon: LucideIcon
-  roles: Role[]
+  /** Obligatorio en las hojas; un grupo es visible si alguno de sus hijos lo es. */
+  permiso?: Permiso
+  proximamente?: boolean
   children?: NavChildItem[]
 }
 
@@ -35,16 +44,20 @@ export type NavSection = {
 export const navSections: NavSection[] = [
   {
     label: 'Principal',
-    items: [
-      { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'ENFERMERIA', 'ALMACEN', 'CONSULTA'] },
-    ],
+    items: [{ label: 'Inicio', path: '/inicio', icon: House, permiso: 'inicio' }],
   },
   {
     label: 'Clínico',
     items: [
-      { label: 'Estudiantes', path: '/estudiantes', icon: GraduationCap, roles: ['ADMIN', 'ENFERMERIA', 'CONSULTA'] },
-      { label: 'Visitas', path: '/visitas', icon: Eye, roles: ['ADMIN', 'ENFERMERIA', 'CONSULTA'] },
-      { label: 'Donaciones', path: '/donaciones', icon: Heart, roles: ['ADMIN', 'ENFERMERIA'] },
+      { label: 'Estudiantes', path: '/estudiantes', icon: GraduationCap, permiso: 'estudiantesBuscarVer' },
+      { label: 'Visitas', path: '/visitas', icon: Eye, permiso: 'visitas', proximamente: true },
+      {
+        label: 'Campañas de donación',
+        path: '/donaciones',
+        icon: Heart,
+        permiso: 'donaciones',
+        proximamente: true,
+      },
     ],
   },
   {
@@ -53,34 +66,40 @@ export const navSections: NavSection[] = [
       {
         label: 'Inventario',
         icon: Package,
-        roles: ['ADMIN', 'ALMACEN'],
         children: [
-          { label: 'Medicamentos', path: '/inventario/medicamentos', roles: ['ADMIN', 'ALMACEN'] },
-          { label: 'Lotes', path: '/inventario/lotes', roles: ['ADMIN', 'ALMACEN'] },
-          { label: 'Movimientos', path: '/inventario/movimientos', roles: ['ADMIN', 'ALMACEN'] },
+          { label: 'Artículos de inventario', path: '/inventario/articulos', permiso: 'inventarioGestionar' },
+          { label: 'Entradas y salidas', path: '/inventario/movimientos', permiso: 'inventarioGestionar' },
         ],
       },
-      { label: 'Requisiciones', path: '/requisiciones', icon: ClipboardList, roles: ['ADMIN', 'ALMACEN', 'ENFERMERIA'] },
-    ],
-  },
-  {
-    label: 'Análisis',
-    items: [
-      { label: 'Reportes', path: '/reportes', icon: BarChart3, roles: ['ADMIN', 'ENFERMERIA', 'ALMACEN', 'CONSULTA'] },
+      {
+        label: 'Catálogos',
+        icon: LayoutGrid,
+        children: [
+          { label: 'Tipos de medicamento', path: '/catalogos/tipos-medicamento', permiso: 'catalogosInventario' },
+          { label: 'Unidades de medida', path: '/catalogos/unidades-medida', permiso: 'catalogosInventario' },
+        ],
+      },
+      {
+        label: 'Requisiciones',
+        path: '/requisiciones',
+        icon: ClipboardList,
+        permiso: 'requisiciones',
+        proximamente: true,
+      },
     ],
   },
   {
     label: 'Administración',
     items: [
-      { label: 'Usuarios', path: '/usuarios', icon: Users, roles: ['ADMIN'] },
+      { label: 'Reportes', path: '/reportes', icon: BarChart3, permiso: 'reportes', proximamente: true },
+      { label: 'Usuarios', path: '/usuarios', icon: Users, permiso: 'usuarios' },
       {
-        label: 'Catálogos', icon: LayoutGrid, roles: ['ADMIN', 'ALMACEN'],
-        children: [
-          { label: 'Tipos de Medicamento', path: '/catalogos/tipos-medicamento', roles: ['ADMIN', 'ALMACEN'] },
-          { label: 'Unidades de Medida', path: '/catalogos/unidades-medida', roles: ['ADMIN', 'ALMACEN'] },
-        ],
+        label: 'Bitácora de auditoría',
+        path: '/auditoria',
+        icon: Shield,
+        permiso: 'bitacora',
+        proximamente: true,
       },
-      { label: 'Auditoría', path: '/auditoria', icon: Shield, roles: ['ADMIN'] },
     ],
   },
 ]

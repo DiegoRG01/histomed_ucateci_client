@@ -1,0 +1,31 @@
+import { Link } from "react-router-dom"
+import { ShieldXIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { homePath } from "@/app/permissions"
+import { MensajePagina } from "./MensajePagina"
+
+/**
+ * Se muestra en el lugar de la página cuando el rol no tiene permiso. No redirige, así
+ * que no puede producir un bucle, y la página prohibida no llega a montarse (no hace
+ * peticiones a la API).
+ */
+function AccesoDenegado() {
+  const { user } = useAuth()
+  return (
+    <MensajePagina
+      icono={<ShieldXIcon className="size-10" />}
+      titulo="No tiene permiso para abrir esta página"
+      descripcion="Use el menú para ir a sus módulos. Si necesita este acceso, pida a administración que revise su rol."
+      acciones={
+        user?.rol ? (
+          <Button asChild>
+            <Link to={homePath(user.rol)}>Ir a mi inicio</Link>
+          </Button>
+        ) : null
+      }
+    />
+  )
+}
+
+export { AccesoDenegado }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { FileTextIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -8,26 +9,41 @@ import { DataTable, type Column } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
 import { PaginationBar } from '@/components/shared/Pagination'
-import { useAuth } from '@/features/auth/hooks/useAuth'
+import { usePermiso } from '@/features/auth/hooks/usePermiso'
+import { getErrorMessage } from '@/lib/form-errors'
 import { useEstudiantes } from '../hooks/use-estudiantes'
+import { etiquetaTipoSangre } from '../labels'
 import type { EstudianteResponse } from '../types'
 
+/** Quita los espacios de los extremos y junta los internos: «Juan   Pérez» → «Juan Pérez». */
+function normalizarFiltro(valor: string) {
+  return valor.trim().replace(/\s+/g, ' ')
+}
+
+/**
+ * Búsqueda de estudiantes por nombre, apellido o matrícula (RF-02, C2). Cada fila lleva a la
+ * historia clínica del estudiante.
+ */
 export function EstudianteListPage() {
   const navigate = useNavigate()
   const [filtro, setFiltro] = useState('')
   const [debouncedFiltro, setDebouncedFiltro] = useState('')
   const [page, setPage] = useState(0)
 
-  const { user } = useAuth()
-  const roles = user?.roles ?? []
-  const puedeEscribir = roles.includes('ADMIN') || roles.includes('ENFERMERIA')
-  const esAdmin = roles.includes('ADMIN')
+  const puedeVer = usePermiso('estudiantesBuscarVer')
+  const puedeRegistrar = usePermiso('estudiantesRegistrar')
+  const puedeEditar = usePermiso('historiaEditar')
+  const puedeDesactivar = usePermiso('estudiantesDesactivar')
 
-  const { data, isLoading } = useEstudiantes.useList({ filtro: debouncedFiltro, page, size: 10 })
+  const { data, isLoading, isError, error, refetch } = useEstudiantes.useList({
+    filtro: debouncedFiltro,
+    page,
+    size: 10,
+  })
   const removeMutation = useEstudiantes.useRemove()
 
   useEffect(() => {
-    const timeout = setTimeout(() => setDebouncedFiltro(filtro.trim()), 300)
+    const timeout = setTimeout(() => setDebouncedFiltro(normalizarFiltro(filtro)), 300)
     return () => clearTimeout(timeout)
   }, [filtro])
 
@@ -37,32 +53,50 @@ export function EstudianteListPage() {
     setPage(0)
   }
 
-  function openCreate() {
-    navigate('/estudiantes/nuevo')
-  }
-
-  function openEdit(row: EstudianteResponse) {
-    navigate(`/estudiantes/${row.id}/editar`)
+  function desactivar(row: EstudianteResponse) {
+    removeMutation.mutate(row.id, {
+      onSuccess: () => toast.success(`Estudiante desactivado: ${row.nombre} ${row.apellido}`),
+      onError: (e) => toast.error(getErrorMessage(e, 'No se pudo desactivar al estudiante')),
+    })
   }
 
   const columns: Column<EstudianteResponse>[] = [
     { header: 'Matrícula', cell: (row) => row.matricula },
     { header: 'Cédula', cell: (row) => row.cedula },
-    { header: 'Nombre completo', cell: (row) => `${row.nombre} ${row.apellido}` },
+    {
+      header: 'Nombre completo',
+      cell: (row) =>
+        puedeVer ? (
+          <Link
+            to={`/estudiantes/${row.id}`}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {row.nombre} {row.apellido}
+          </Link>
+        ) : (
+          `${row.nombre} ${row.apellido}`
+        ),
+    },
     { header: 'Carrera', cell: (row) => row.carreraNombre },
-    { header: 'Grupo sanguíneo', cell: (row) => row.grupoSanguineo },
+    { header: 'Tipo de sangre', cell: (row) => etiquetaTipoSangre(row.grupoSanguineo) },
     { header: 'Seguro médico', cell: (row) => row.seguroMedicoNombre ?? '—' },
   ]
+
+  const mensajeVacio = isError
+    ? getErrorMessage(error, 'No se pudo cargar la lista de estudiantes')
+    : debouncedFiltro
+      ? `Ningún estudiante coincide con «${debouncedFiltro}». Revise la ortografía o busque por matrícula.`
+      : 'No hay estudiantes registrados.'
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Estudiantes"
         action={
-          puedeEscribir ? (
-            <Button onClick={openCreate}>
+          puedeRegistrar ? (
+            <Button onClick={() => navigate('/estudiantes/nuevo')}>
               <PlusIcon className="size-4" />
-              Nuevo
+              Registrar estudiante
             </Button>
           ) : undefined
         }
@@ -73,7 +107,8 @@ export function EstudianteListPage() {
         <Input
           value={filtro}
           onChange={(e) => setFiltro(e.target.value)}
-          placeholder="Buscar por matrícula, nombre o apellido..."
+          placeholder="Buscar por nombre, apellido o matrícula"
+          aria-label="Buscar estudiantes por nombre, apellido o matrícula"
           className="pl-9"
         />
       </div>
@@ -82,24 +117,44 @@ export function EstudianteListPage() {
         columns={columns}
         data={data?.content ?? []}
         isLoading={isLoading}
-        emptyMessage="No hay estudiantes registrados"
+        emptyMessage={mensajeVacio}
         rowActions={
-          puedeEscribir
+          puedeVer || puedeEditar || puedeDesactivar
             ? (row) => (
                 <div className="flex gap-1">
-                  <Button variant="ghost" size="icon-xs" onClick={() => openEdit(row)}>
-                    <PencilIcon />
-                  </Button>
-                  {esAdmin && (
+                  {puedeVer && (
+                    <Button variant="ghost" size="icon-xs" aria-label="Ver historia clínica" title="Ver historia clínica" asChild>
+                      <Link to={`/estudiantes/${row.id}`}>
+                        <FileTextIcon />
+                      </Link>
+                    </Button>
+                  )}
+                  {puedeEditar && (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="Editar historia clínica"
+                      title="Editar historia clínica"
+                      onClick={() => navigate(`/estudiantes/${row.id}/editar`)}
+                    >
+                      <PencilIcon />
+                    </Button>
+                  )}
+                  {puedeDesactivar && (
                     <ConfirmDeleteDialog
                       trigger={
-                        <Button variant="ghost" size="icon-xs">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label="Desactivar estudiante"
+                          title="Desactivar estudiante"
+                        >
                           <Trash2Icon />
                         </Button>
                       }
                       title="Desactivar estudiante"
-                      description={`¿Está seguro que desea desactivar a "${row.nombre} ${row.apellido}"?`}
-                      onConfirm={() => removeMutation.mutate(row.id)}
+                      description={`¿Desea desactivar a «${row.nombre} ${row.apellido}»? Dejará de aparecer en las búsquedas.`}
+                      onConfirm={() => desactivar(row)}
                       isPending={removeMutation.isPending}
                     />
                   )}
@@ -108,6 +163,12 @@ export function EstudianteListPage() {
             : undefined
         }
       />
+
+      {isError && (
+        <Button variant="outline" onClick={() => refetch()}>
+          Reintentar
+        </Button>
+      )}
 
       <PaginationBar
         page={data?.number ?? 0}

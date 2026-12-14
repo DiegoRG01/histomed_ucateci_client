@@ -19,6 +19,8 @@ type ConfirmDeleteDialogProps = {
   isPending?: boolean
   confirmLabel?: string
   pendingLabel?: string
+  /** Estilo del botón de confirmar; "default" para acciones que no quitan nada (por ejemplo, reactivar). */
+  confirmVariant?: "destructive" | "default"
 }
 
 function ConfirmDeleteDialog({
@@ -29,6 +31,7 @@ function ConfirmDeleteDialog({
   isPending = false,
   confirmLabel = "Desactivar",
   pendingLabel = "Desactivando...",
+  confirmVariant = "destructive",
 }: ConfirmDeleteDialogProps) {
   return (
     <AlertDialog>
@@ -41,7 +44,7 @@ function ConfirmDeleteDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending}>Cancelar</AlertDialogCancel>
           <AlertDialogAction
-            variant="destructive"
+            variant={confirmVariant}
             onClick={onConfirm}
             disabled={isPending}
           >

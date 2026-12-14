@@ -7,15 +7,16 @@ import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { mapApiErrorToForm } from '@/lib/form-errors'
-import type { ApiError } from '@/lib/api-client'
 import { useMedicoReferencia, useSaveMedicoReferencia } from '../hooks/use-medico-referencia'
 import type { MedicoReferenciaRequest, MedicoReferenciaResponse } from '../types'
 import { MedicoReferenciaForm, type MedicoReferenciaFormValues } from './MedicoReferenciaForm'
 
 const medicoReferenciaSchema = z.object({
-  nombre: z.string().min(1, 'El nombre es requerido'),
-  especialidad: z.string(),
-  telefono: z.string(),
+  nombre: z.string().trim().min(1, 'Escriba el nombre del médico de referencia.'),
+  especialidad: z
+    .string()
+    .max(100, 'La especialidad admite como máximo 100 caracteres; acórtela.'),
+  telefono: z.string().max(20, 'El teléfono admite como máximo 20 caracteres; acórtelo.'),
   hospitalClinica: z.string(),
 })
 
@@ -68,7 +69,7 @@ export function MedicoReferenciaSection({ estudianteId }: MedicoReferenciaSectio
       toast.success('Médico de referencia guardado')
       form.reset(resetValuesFrom(saved))
     } catch (error) {
-      mapApiErrorToForm(error as ApiError, form.setError)
+      mapApiErrorToForm(error, form.setError, ['nombre', 'especialidad', 'telefono', 'hospitalClinica'])
     }
   }
 

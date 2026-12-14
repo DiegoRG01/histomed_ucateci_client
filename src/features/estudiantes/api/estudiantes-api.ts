@@ -1,7 +1,12 @@
 import { createResourceApi } from '@/lib/api-factory'
 import { apiClient } from '@/lib/api-client'
 import type { PageResponse } from '@/types/pagination'
-import type { CreateEstudianteRequest, EstudianteResponse, FichaEmergenciaResponse } from '../types'
+import type {
+  AptitudDonacion,
+  CreateEstudianteRequest,
+  DatosCriticosResponse,
+  EstudianteResponse,
+} from '../types'
 
 export function searchEstudiantes(filtro: string) {
   return apiClient
@@ -11,9 +16,24 @@ export function searchEstudiantes(filtro: string) {
     .then((r) => r.data)
 }
 
-export function getFichaEmergencia(id: number) {
+/** Datos críticos del estudiante (RF-02). Cada lectura queda en la bitácora. */
+export function getDatosCriticos(id: number) {
   return apiClient
-    .get<FichaEmergenciaResponse>(`/estudiantes/${id}/ficha`)
+    .get<DatosCriticosResponse>(`/estudiantes/${id}/datos-criticos`)
+    .then((r) => r.data)
+}
+
+/** Aptitud para donar sangre (valor agregado); se pide aparte de los datos críticos. */
+export function getAptitudDonacion(id: number) {
+  return apiClient
+    .get<AptitudDonacion>(`/estudiantes/${id}/aptitud-donacion`)
+    .then((r) => r.data)
+}
+
+/** Datos críticos a partir del token del carné QR. Exige sesión de enfermería y queda en la bitácora. */
+export function getCarne(token: string) {
+  return apiClient
+    .get<DatosCriticosResponse>(`/carne/${encodeURIComponent(token)}`)
     .then((r) => r.data)
 }
 

@@ -1,22 +1,16 @@
 import { apiClient } from '@/lib/api-client'
 import type { PageResponse } from '@/types/pagination'
 import type { EstudianteResponse } from '@/features/estudiantes/types'
+import type { AlertaExistenciaMinima } from '@/features/inventario/types'
 import type {
-  StockBajoAlertaResponse,
-  VencimientoProximoAlertaResponse,
   DistribucionGrupoSanguineoReporteResponse,
   VisitasPorCarreraReporteResponse,
 } from '../types'
 
-export function getStockBajo() {
-  return apiClient.get<StockBajoAlertaResponse[]>('/reportes/stock-bajo').then((r) => r.data)
-}
-
-export function getVencimientoProximo() {
+/** Artículos con saldo igual o inferior a su existencia mínima (solo almacén, RF-05). */
+export function getAlertasExistenciaMinima() {
   return apiClient
-    .get<VencimientoProximoAlertaResponse[]>('/reportes/vencimiento-proximo', {
-      params: { dias: 30 },
-    })
+    .get<AlertaExistenciaMinima[]>('/insumos/alertas-existencia-minima')
     .then((r) => r.data)
 }
 

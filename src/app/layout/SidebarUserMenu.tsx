@@ -1,6 +1,6 @@
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-// import { Badge } from "@/components/ui/badge";
+import { ROL_ETIQUETAS } from "@/types/role";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +22,8 @@ export function SidebarUserMenu() {
   if (!user) return null;
 
   const collapsed = state === "collapsed" && !isMobile;
-  const initials = user.username.slice(0, 2).toUpperCase();
+  const nombre = user.nombreCompleto ?? user.username;
+  const initials = nombre.slice(0, 2).toUpperCase();
 
   return (
     <SidebarMenu>
@@ -31,7 +32,7 @@ export function SidebarUserMenu() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              aria-label={user.username}
+              aria-label={nombre}
               className="gap-3 data-[state=open]:bg-sidebar-accent"
             >
               <Avatar className="size-8">
@@ -44,14 +45,14 @@ export function SidebarUserMenu() {
                     : "flex max-w-40 flex-col items-start gap-0.5 overflow-hidden opacity-100 translate-x-0 transition-all duration-200 ease-linear"
                 }
               >
-                <span className="truncate text-sm font-medium">
-                  {user.username}
+                <span className="max-w-full truncate text-sm font-medium">
+                  {nombre}
                 </span>
-                {/* {user.roles[0] ? (
-                  <Badge variant="secondary" className="text-[10px]">
-                    {user.roles[0]}
-                  </Badge>
-                ) : null} */}
+                {user.rol ? (
+                  <span className="max-w-full truncate text-xs text-muted-foreground">
+                    {ROL_ETIQUETAS[user.rol]}
+                  </span>
+                ) : null}
               </div>
             </SidebarMenuButton>
           </DropdownMenuTrigger>
@@ -60,7 +61,7 @@ export function SidebarUserMenu() {
             align="start"
             className="w-48"
           >
-            <DropdownMenuItem onClick={logout}>
+            <DropdownMenuItem onClick={() => logout("manual")}>
               <LogOut className="size-4" />
               Cerrar sesión
             </DropdownMenuItem>

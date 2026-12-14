@@ -1,9 +1,11 @@
-import { createResourceApi } from '@/lib/api-factory'
+import { createResourceApiFlatList } from '@/lib/api-factory'
 import { createCrudHooks } from '@/lib/crud-hooks-factory'
-import type { PageResponse } from '@/types/pagination'
 import type { TipoMedicamento, CreateTipoMedicamentoRequest } from '../types'
 
-const tiposMedicamentoApi = createResourceApi<TipoMedicamento, CreateTipoMedicamentoRequest>('/tipos-medicamento')
+// GET /tipos-medicamento devuelve una lista plana, sin paginar (CINV-01).
+const tiposMedicamentoApi = createResourceApiFlatList<TipoMedicamento, CreateTipoMedicamentoRequest>(
+  '/tipos-medicamento',
+)
 
 export const {
   useList: useTiposMedicamento,
@@ -11,7 +13,7 @@ export const {
   useCreate: useCreateTipoMedicamento,
   useUpdate: useUpdateTipoMedicamento,
   useRemove: useRemoveTipoMedicamento,
-} = createCrudHooks<TipoMedicamento, CreateTipoMedicamentoRequest, CreateTipoMedicamentoRequest, PageResponse<TipoMedicamento>>(
+} = createCrudHooks<TipoMedicamento, CreateTipoMedicamentoRequest, CreateTipoMedicamentoRequest, TipoMedicamento[]>(
   'tipos-medicamento',
   tiposMedicamentoApi,
 )

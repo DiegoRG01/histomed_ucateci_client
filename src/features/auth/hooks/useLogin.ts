@@ -14,7 +14,7 @@ export function useLogin() {
     mutationFn: login,
     onSuccess: (data) => {
       const user = setSession(data);
-      navigate(destinoTrasLogin(location.state, puede(user?.rol, "carne")), { replace: true });
+      navigate(destinoTrasLogin(location.state, user?.username, puede(user?.rol, "carne")), { replace: true });
     },
   });
 }

@@ -19,6 +19,8 @@ export type AuthContextValue = {
   isAuthenticated: boolean
   /** En esta pestaña ya hubo una sesión desde que se abrió la dirección. Lo usa ProtectedRoute (ver retorno-login). */
   huboSesion: boolean
+  /** Usuario de la última sesión de esta pestaña; `null` si no se sabe o si la cerró a mano. Mismo uso que `huboSesion`. */
+  ultimaCuenta: string | null
   /** Minutos de inactividad antes del cierre (D-06), según el servidor. */
   inactividadMinutos: number
   /** Abre la sesión y devuelve quién entró. */

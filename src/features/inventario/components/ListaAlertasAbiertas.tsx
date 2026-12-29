@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorCarga } from '@/components/shared/ErrorCarga'
+import { SinDatos } from '@/components/shared/SinDatos'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { formatFechaHora } from '@/lib/fechas'
 import { useAlertasAbiertas, useAtenderAlerta } from '../hooks/useAlertasExistencia'
@@ -53,9 +54,10 @@ export function ListaAlertasAbiertas() {
         </div>
       )}
       {data?.length === 0 && !isError && (
-        <p className="text-sm text-muted-foreground">
-          No hay alertas abiertas: ningún artículo tiene un saldo igual o inferior a su existencia mínima.
-        </p>
+        <SinDatos
+          tono="bien"
+          mensaje="No hay alertas abiertas: ningún artículo tiene un saldo igual o inferior a su existencia mínima."
+        />
       )}
       {data && data.length > 0 && (
         <ul className="space-y-4">

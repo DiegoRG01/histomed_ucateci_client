@@ -12,7 +12,7 @@
   --color-secondary: #c9a227;
   --color-secondary-foreground: #1f2937;
 
-  /* Fondo de las páginas con sesión: las tarjetas y las tablas, blancas, se distinguen de él. */
+  /* Fondo de las páginas y del acceso: las tarjetas y las tablas, blancas, se distinguen de él. */
   --color-page: #f1f5f9;
   --color-background: #ffffff;
   --color-foreground: #0f172a;

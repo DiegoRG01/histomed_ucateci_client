@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CalendarDaysIcon } from 'lucide-react'
 
 import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { Button } from '@/components/ui/button'
@@ -36,10 +37,23 @@ export function ResumenReportesCard() {
           />
         )}
         {isPending ? (
-          <Skeleton className="h-6" />
+          <Skeleton className="h-12 max-w-xs" />
         ) : (
           // Tras un fallo, un 0 ya leído no se sigue afirmando.
-          (!isError || total > 0) && <p className="text-lg font-semibold">Visitas de este mes: {total}</p>
+          (!isError || total > 0) && (
+            <p className="flex items-center gap-4">
+              <span
+                aria-hidden="true"
+                className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"
+              >
+                <CalendarDaysIcon className="size-6" />
+              </span>
+              <span>
+                <span className="block text-sm text-muted-foreground">Visitas de este mes</span>
+                <span className="block text-3xl leading-tight font-bold">{total}</span>
+              </span>
+            </p>
+          )
         )}
       </CardContent>
     </Card>

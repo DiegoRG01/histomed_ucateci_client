@@ -1,4 +1,5 @@
 import { ErrorCarga } from '@/components/shared/ErrorCarga'
+import { SinDatos } from '@/components/shared/SinDatos'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -37,9 +38,7 @@ export function VisitasPorMesCard({ periodo }: { periodo: Periodo }) {
           <TablaVisitas filas={data} total={total} />
         ) : (
           // Si falló, no se sabe si sigue sin haber visitas: solo se ve el error.
-          !isError && (
-            <p className="text-sm text-muted-foreground">No hay visitas en este periodo. Elija otro periodo.</p>
-          )
+          !isError && <SinDatos mensaje="No hay visitas en este periodo. Elija otro periodo." />
         )}
       </CardContent>
     </Card>

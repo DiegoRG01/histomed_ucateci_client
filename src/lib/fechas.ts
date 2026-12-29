@@ -11,3 +11,8 @@ export function formatFechaHora(iso: string): string {
 export function formatFecha(fecha: Date): string {
   return fecha.toLocaleDateString('es-DO', { dateStyle: 'long' })
 }
+
+/** Fecha con el día de la semana: «lunes, 28 de diciembre de 2026». */
+export function formatFechaCompleta(fecha: Date): string {
+  return fecha.toLocaleDateString('es-DO', { dateStyle: 'full' })
+}

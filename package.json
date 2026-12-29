@@ -9,7 +9,8 @@
     "dev:host": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "evaluacion": "tsc -b && vite build --mode evaluacion && vite preview"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

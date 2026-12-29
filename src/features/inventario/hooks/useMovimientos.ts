@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
+import { releerAlGuardar } from '@/lib/resultado-incierto'
 import { CLAVES_INVENTARIO } from '../query-keys'
 import type { MovimientoInventario, CreateMovimientoInventarioRequest } from '../types'
 
@@ -24,15 +25,19 @@ export function useMovimientosPorArticulo(insumoId: number | null | undefined) {
  */
 export function useCreateMovimiento() {
   const qc = useQueryClient()
+
+  function refrescar() {
+    return Promise.all([
+      qc.invalidateQueries({ queryKey: CLAVES_INVENTARIO.movimientos }),
+      // Incluye la lista de artículos y el saldo de cada uno (['insumos', id, 'existencia']).
+      qc.invalidateQueries({ queryKey: CLAVES_INVENTARIO.articulos }),
+      qc.invalidateQueries({ queryKey: CLAVES_INVENTARIO.alertasExistenciaMinima }),
+    ])
+  }
+
   return useMutation({
     mutationFn: (body: CreateMovimientoInventarioRequest) =>
       apiClient.post<MovimientoInventario>('/movimientos', body).then((r) => r.data),
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: CLAVES_INVENTARIO.movimientos }),
-        // Incluye la lista de artículos y el saldo de cada uno (['insumos', id, 'existencia']).
-        qc.invalidateQueries({ queryKey: CLAVES_INVENTARIO.articulos }),
-        qc.invalidateQueries({ queryKey: CLAVES_INVENTARIO.alertasExistenciaMinima }),
-      ]),
+    ...releerAlGuardar(refrescar),
   })
 }

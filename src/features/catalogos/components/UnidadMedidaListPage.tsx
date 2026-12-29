@@ -16,6 +16,8 @@ import {
 import { PageHeader } from '@/components/shared/PageHeader'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
+import { ErrorCampo } from '@/components/shared/ErrorCampo'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
 import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
 import type { ApiError } from '@/lib/api-client'
@@ -39,7 +41,7 @@ export function UnidadMedidaListPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<UnidadMedida | null>(null)
 
-  const { data, isLoading } = useUnidadesMedida()
+  const { data, isPending, isError, error, refetch, isFetching } = useUnidadesMedida()
   const createMutation = useCreateUnidadMedida()
   const updateMutation = useUpdateUnidadMedida()
   const removeMutation = useRemoveUnidadMedida()
@@ -57,7 +59,7 @@ export function UnidadMedidaListPage() {
       header: 'Estado',
       cell: (row) => (
         <Badge variant={row.activo ? 'default' : 'secondary'}>
-          {row.activo ? 'Activo' : 'Inactivo'}
+          {row.activo ? 'Activo' : 'Desactivado'}
         </Badge>
       ),
     },
@@ -103,40 +105,51 @@ export function UnidadMedidaListPage() {
         }
       />
 
-      <DataTable
-        columns={columns}
-        data={data ?? []}
-        isLoading={isLoading}
-        emptyMessage="No hay unidades de medida. Pulse «Nueva unidad» para registrar la primera."
-        rowActions={(row) => (
-          <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => openEdit(row)}
-            >
-              <PencilIcon />
-            </Button>
-            <ConfirmDeleteDialog
-              trigger={
-                <Button variant="ghost" size="icon-xs">
-                  <Trash2Icon />
-                </Button>
-              }
-              title="Desactivar unidad de medida"
-              description={`¿Desactivar la unidad «${row.nombre}»? Ya no aparecerá al crear artículos de inventario.`}
-              onConfirm={() =>
-                removeMutation.mutate(row.id, {
-                  onSuccess: () => toast.success('Unidad de medida desactivada'),
-                  onError: (error) =>
-                    toast.error(getErrorMessage(error, 'No se pudo desactivar la unidad de medida')),
-                })
-              }
-              isPending={removeMutation.isPending}
-            />
-          </div>
-        )}
-      />
+      {isError && (
+        <ErrorCarga
+          error={error}
+          contexto="No se pudieron cargar las unidades de medida"
+          onReintentar={() => void refetch()}
+          reintentando={isFetching}
+        />
+      )}
+      {(isPending || data !== undefined) && (
+        <DataTable
+          columns={columns}
+          data={data ?? []}
+          isLoading={isPending}
+          emptyMessage="No hay unidades de medida. Pulse «Nueva unidad» para registrar la primera."
+          rowActions={(row) => (
+            <div className="flex gap-1">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Editar ${row.nombre}`}
+                onClick={() => openEdit(row)}
+              >
+                <PencilIcon />
+              </Button>
+              <ConfirmDeleteDialog
+                trigger={
+                  <Button variant="ghost" size="icon-xs" aria-label={`Desactivar ${row.nombre}`}>
+                    <Trash2Icon />
+                  </Button>
+                }
+                title="Desactivar unidad de medida"
+                description={`¿Desactivar la unidad «${row.nombre}»? Ya no aparecerá al crear artículos de inventario.`}
+                onConfirm={() =>
+                  removeMutation.mutate(row.id, {
+                    onSuccess: () => toast.success('Unidad de medida desactivada'),
+                    onError: (error) =>
+                      toast.error(getErrorMessage(error, 'No se pudo desactivar la unidad de medida')),
+                  })
+                }
+                isPending={removeMutation.isPending}
+              />
+            </div>
+          )}
+        />
+      )}
 
       <FormDialog
         open={dialogOpen}
@@ -152,12 +165,11 @@ export function UnidadMedidaListPage() {
             <Input
               id="nombre"
               aria-invalid={!!form.formState.errors.nombre}
+              aria-describedby={form.formState.errors.nombre ? 'nombre-error' : undefined}
               {...form.register('nombre')}
               placeholder="Por ejemplo, Tableta"
             />
-            {form.formState.errors.nombre && (
-              <p className="text-sm text-destructive">{form.formState.errors.nombre.message}</p>
-            )}
+            <ErrorCampo id="nombre-error" mensaje={form.formState.errors.nombre?.message} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="abreviatura" required>
@@ -166,26 +178,32 @@ export function UnidadMedidaListPage() {
             <Input
               id="abreviatura"
               aria-invalid={!!form.formState.errors.abreviatura}
+              aria-describedby={form.formState.errors.abreviatura ? 'abreviatura-error' : undefined}
               {...form.register('abreviatura')}
               placeholder="Por ejemplo, tab"
             />
-            {form.formState.errors.abreviatura && (
-              <p className="text-sm text-destructive">{form.formState.errors.abreviatura.message}</p>
-            )}
+            <ErrorCampo id="abreviatura-error" mensaje={form.formState.errors.abreviatura?.message} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="descripcion">Descripción (opcional)</Label>
-            <Input id="descripcion" {...form.register('descripcion')} />
-            {form.formState.errors.descripcion && (
-              <p className="text-sm text-destructive">{form.formState.errors.descripcion.message}</p>
-            )}
+            <Input
+              id="descripcion"
+              aria-invalid={!!form.formState.errors.descripcion}
+              aria-describedby={form.formState.errors.descripcion ? 'descripcion-error' : undefined}
+              {...form.register('descripcion')}
+            />
+            <ErrorCampo id="descripcion-error" mensaje={form.formState.errors.descripcion?.message} />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-              {createMutation.isPending || updateMutation.isPending ? 'Guardando…' : 'Guardar'}
+              {createMutation.isPending || updateMutation.isPending
+                ? 'Guardando…'
+                : editing
+                  ? 'Guardar cambios'
+                  : 'Crear unidad'}
             </Button>
           </div>
         </form>

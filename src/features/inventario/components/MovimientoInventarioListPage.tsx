@@ -9,12 +9,16 @@ import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DataTable, type Column } from '@/components/shared/DataTable'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { FormDialog } from '@/components/shared/FormDialog'
+import { formatFechaHora } from '@/lib/fechas'
 import { getErrorMessage } from '@/lib/form-errors'
+import { textoListaVacia } from '@/lib/lista-vacia'
 import { useArticulosInventario, useExistenciaArticulo } from '../hooks/useInventario'
 import { useCreateMovimiento, useMovimientosPorArticulo } from '../hooks/useMovimientos'
-import { TIPO_MOVIMIENTO_LABELS, esEntrada, formatFechaHora } from '../labels'
+import { avisoExistencia } from '../aviso-existencia'
+import { TIPO_MOVIMIENTO_LABELS, esEntrada } from '../labels'
 import type { MovimientoFormValues } from '../inventario-schemas'
 import type { MovimientoInventario } from '../types'
 import { MovimientoForm } from './MovimientoForm'
@@ -106,6 +110,8 @@ export function MovimientoInventarioListPage() {
   }
 
   async function registrar(values: MovimientoFormValues) {
+    // Antes de guardar: la respuesta y la nueva consulta ya traen el saldo cambiado.
+    const estabaEnAlerta = articulos.find((a) => a.id === values.insumoId)?.alertaExistenciaMinima ?? false
     const creado = await createMutation.mutateAsync({
       insumoId: values.insumoId,
       tipo: values.tipo,
@@ -119,16 +125,30 @@ export function MovimientoInventarioListPage() {
           ? `Saldo de «${nombre}»: ${creado.saldoResultante}.`
           : undefined,
     })
-    if (creado.alertaExistenciaMinima) {
-      toast.warning('Alerta de existencia mínima', {
-        description: `El saldo de «${nombre}» quedó igual o inferior a su existencia mínima. Planifique una entrada.`,
-      })
+    const aviso = avisoExistencia({
+      tipo: values.tipo,
+      nombre,
+      estabaEnAlerta,
+      enAlerta: creado.alertaExistenciaMinima,
+    })
+    if (aviso?.nivel === 'alerta') {
+      toast.warning('Alerta de existencia mínima', { description: aviso.texto })
+    } else if (aviso) {
+      toast.success('Alerta resuelta', { description: aviso.texto })
     }
     // Muestra el artículo del movimiento con su saldo ya actualizado.
     actualizarParams({ [PARAM_ARTICULO]: String(values.insumoId), [PARAM_REGISTRAR]: null })
   }
 
   const existencia = existenciaQuery.data
+  const errorArticulos = articulosQuery.isError && (
+    <ErrorCarga
+      error={articulosQuery.error}
+      contexto="No se pudieron cargar los artículos"
+      onReintentar={() => void articulosQuery.refetch()}
+      reintentando={articulosQuery.isFetching}
+    />
+  )
 
   return (
     <div className="space-y-6">
@@ -155,16 +175,12 @@ export function MovimientoInventarioListPage() {
           options={articuloOptions}
           value={articuloId ? String(articuloId) : ''}
           onChange={(valor) => actualizarParams({ [PARAM_ARTICULO]: valor || null })}
-          placeholder={articulosQuery.isLoading ? 'Cargando artículos…' : 'Seleccione un artículo'}
-          searchPlaceholder="Buscar artículo..."
+          placeholder={articulosQuery.isPending ? 'Cargando artículos…' : 'Seleccione un artículo'}
+          searchPlaceholder="Buscar artículo…"
           emptyText="No hay artículos con ese nombre."
-          disabled={articulosQuery.isLoading}
+          disabled={articulosQuery.data === undefined}
         />
-        {articulosQuery.isError ? (
-          <p className="text-sm text-destructive">
-            {getErrorMessage(articulosQuery.error, 'No se pudieron cargar los artículos')}
-          </p>
-        ) : null}
+        {errorArticulos}
       </div>
 
       {!articuloId ? (
@@ -225,7 +241,10 @@ export function MovimientoInventarioListPage() {
               columns={columns}
               data={movimientos}
               isLoading={movimientosQuery.isLoading}
-              emptyMessage="Este artículo aún no tiene entradas ni salidas. Pulse «Registrar entrada» para darle saldo."
+              emptyMessage={textoListaVacia(
+                movimientosQuery,
+                'Este artículo aún no tiene entradas ni salidas. Pulse «Registrar entrada» para darle saldo.',
+              )}
             />
           )}
         </>
@@ -240,7 +259,8 @@ export function MovimientoInventarioListPage() {
       >
         {registro ? (
           <MovimientoForm
-            articulos={articulos}
+            articulos={articulosQuery.data && articulos}
+            errorArticulos={errorArticulos}
             valoresIniciales={{
               insumoId: articuloId ?? 0,
               tipo: registro === 'salida' ? 'SALIDA' : 'ENTRADA',

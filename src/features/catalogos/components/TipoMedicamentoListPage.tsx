@@ -16,6 +16,8 @@ import {
 import { PageHeader } from '@/components/shared/PageHeader'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
+import { ErrorCampo } from '@/components/shared/ErrorCampo'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
 import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
 import type { ApiError } from '@/lib/api-client'
@@ -28,16 +30,17 @@ import {
 import type { TipoMedicamento } from '../types'
 
 const schema = z.object({
-  nombre: z.string().trim().min(1, 'Escriba el nombre del tipo de medicamento (por ejemplo, «Analgésico»).'),
+  nombre: z.string().trim().min(1, 'Escriba el nombre del grupo terapéutico (por ejemplo, «Analgésico»).'),
 })
 
 type FormValues = z.infer<typeof schema>
 
+/** Grupos terapéuticos: así se llaman en pantalla los tipos del catálogo /tipos-medicamento (RF-04, C4). */
 export function TipoMedicamentoListPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<TipoMedicamento | null>(null)
 
-  const { data, isLoading } = useTiposMedicamento()
+  const { data, isPending, isError, error, refetch, isFetching } = useTiposMedicamento()
   const createMutation = useCreateTipoMedicamento()
   const updateMutation = useUpdateTipoMedicamento()
   const removeMutation = useRemoveTipoMedicamento()
@@ -53,7 +56,7 @@ export function TipoMedicamentoListPage() {
       header: 'Estado',
       cell: (row) => (
         <Badge variant={row.activo ? 'default' : 'secondary'}>
-          {row.activo ? 'Activo' : 'Inactivo'}
+          {row.activo ? 'Activo' : 'Desactivado'}
         </Badge>
       ),
     },
@@ -75,10 +78,10 @@ export function TipoMedicamentoListPage() {
     try {
       if (editing) {
         await updateMutation.mutateAsync({ id: editing.id, body: values })
-        toast.success('Tipo de medicamento actualizado')
+        toast.success('Grupo terapéutico actualizado')
       } else {
         await createMutation.mutateAsync(values)
-        toast.success('Tipo de medicamento creado')
+        toast.success('Grupo terapéutico creado')
       }
       setDialogOpen(false)
       form.reset()
@@ -90,54 +93,65 @@ export function TipoMedicamentoListPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tipos de medicamento"
+        title="Grupos terapéuticos"
         action={
           <Button onClick={openCreate}>
             <PlusIcon className="size-4" />
-            Nuevo tipo
+            Nuevo grupo terapéutico
           </Button>
         }
       />
 
-      <DataTable
-        columns={columns}
-        data={data ?? []}
-        isLoading={isLoading}
-        emptyMessage="No hay tipos de medicamento. Pulse «Nuevo tipo» para registrar el primero."
-        rowActions={(row) => (
-          <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => openEdit(row)}
-            >
-              <PencilIcon />
-            </Button>
-            <ConfirmDeleteDialog
-              trigger={
-                <Button variant="ghost" size="icon-xs">
-                  <Trash2Icon />
-                </Button>
-              }
-              title="Desactivar tipo de medicamento"
-              description={`¿Desactivar «${row.nombre}»? Ya no aparecerá al crear artículos de inventario.`}
-              onConfirm={() =>
-                removeMutation.mutate(row.id, {
-                  onSuccess: () => toast.success('Tipo de medicamento desactivado'),
-                  onError: (error) =>
-                    toast.error(getErrorMessage(error, 'No se pudo desactivar el tipo de medicamento')),
-                })
-              }
-              isPending={removeMutation.isPending}
-            />
-          </div>
-        )}
-      />
+      {isError && (
+        <ErrorCarga
+          error={error}
+          contexto="No se pudieron cargar los grupos terapéuticos"
+          onReintentar={() => void refetch()}
+          reintentando={isFetching}
+        />
+      )}
+      {(isPending || data !== undefined) && (
+        <DataTable
+          columns={columns}
+          data={data ?? []}
+          isLoading={isPending}
+          emptyMessage="No hay grupos terapéuticos. Pulse «Nuevo grupo terapéutico» para registrar el primero."
+          rowActions={(row) => (
+            <div className="flex gap-1">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Editar ${row.nombre}`}
+                onClick={() => openEdit(row)}
+              >
+                <PencilIcon />
+              </Button>
+              <ConfirmDeleteDialog
+                trigger={
+                  <Button variant="ghost" size="icon-xs" aria-label={`Desactivar ${row.nombre}`}>
+                    <Trash2Icon />
+                  </Button>
+                }
+                title="Desactivar grupo terapéutico"
+                description={`¿Desactivar «${row.nombre}»? Ya no se podrá elegir al clasificar medicamentos.`}
+                onConfirm={() =>
+                  removeMutation.mutate(row.id, {
+                    onSuccess: () => toast.success('Grupo terapéutico desactivado'),
+                    onError: (error) =>
+                      toast.error(getErrorMessage(error, 'No se pudo desactivar el grupo terapéutico')),
+                  })
+                }
+                isPending={removeMutation.isPending}
+              />
+            </div>
+          )}
+        />
+      )}
 
       <FormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
-        title={editing ? 'Editar tipo de medicamento' : 'Nuevo tipo de medicamento'}
+        title={editing ? 'Editar grupo terapéutico' : 'Nuevo grupo terapéutico'}
       >
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <LeyendaObligatorios />
@@ -148,19 +162,22 @@ export function TipoMedicamentoListPage() {
             <Input
               id="nombre"
               aria-invalid={!!form.formState.errors.nombre}
+              aria-describedby={form.formState.errors.nombre ? 'nombre-error' : undefined}
               {...form.register('nombre')}
               placeholder="Por ejemplo, Analgésico"
             />
-            {form.formState.errors.nombre && (
-              <p className="text-sm text-destructive">{form.formState.errors.nombre.message}</p>
-            )}
+            <ErrorCampo id="nombre-error" mensaje={form.formState.errors.nombre?.message} />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-              {createMutation.isPending || updateMutation.isPending ? 'Guardando…' : 'Guardar'}
+              {createMutation.isPending || updateMutation.isPending
+                ? 'Guardando…'
+                : editing
+                  ? 'Guardar cambios'
+                  : 'Crear grupo'}
             </Button>
           </div>
         </form>

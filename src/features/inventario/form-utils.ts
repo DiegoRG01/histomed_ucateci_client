@@ -27,3 +27,18 @@ export function mostrarErrorServidor<T extends FieldValues>(
     })
   }
 }
+
+/**
+ * Lleva el foco al primer campo con error, en el orden en que se ven. React Hook Form solo enfoca los
+ * campos registrados; los selectores no lo están, y en un diálogo con desplazamiento su mensaje
+ * quedaría fuera de la vista.
+ */
+export function enfocarPrimerError<T extends FieldValues>(
+  form: UseFormReturn<T>,
+  ordenEnPantalla: ReadonlyArray<[campo: Path<T>, id: string]>,
+) {
+  const primero = ordenEnPantalla.find(([campo]) => form.getFieldState(campo).error)
+  const control = primero && document.getElementById(primero[1])
+  control?.scrollIntoView({ block: 'center' })
+  control?.focus({ preventScroll: true })
+}

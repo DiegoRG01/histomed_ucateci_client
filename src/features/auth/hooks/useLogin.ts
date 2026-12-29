@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
+import { puede } from "@/app/permissions";
 import { destinoTrasLogin } from "@/lib/retorno-login";
 import { login } from "../api/login";
 import { useAuth } from "./useAuth";
@@ -12,8 +13,8 @@ export function useLogin() {
   return useMutation({
     mutationFn: login,
     onSuccess: (data) => {
-      setSession(data);
-      navigate(destinoTrasLogin(location.state), { replace: true });
+      const user = setSession(data);
+      navigate(destinoTrasLogin(location.state, puede(user?.rol, "carne")), { replace: true });
     },
   });
 }

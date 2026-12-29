@@ -22,6 +22,8 @@ export const PERMISOS = {
   /** Carné de emergencia con QR (valor agregado): exige sesión de enfermería. */
   carne: ['ENFERMERIA'],
   visitas: ['ENFERMERIA'],
+  /** Instrumentación de la evaluación (§7); la ruta solo existe con VITE_CRONOMETRAJE. */
+  cronometraje: ['ENFERMERIA'],
 
   // Medicamentos e inventario (RF-05, D-08).
   catalogoMedicamentosVer: ['ENFERMERIA', 'ALMACEN'],
@@ -44,7 +46,7 @@ export const PERMISOS = {
   bitacora: ['ADMIN'],
   usuarios: ['ADMIN'],
 
-  // Estudiante (el portal está diferido; hoy solo hay una página de aterrizaje).
+  // Estudiante: consulta su propia historia y actualiza sus contactos de emergencia (RF-10).
   miHistoria: ['ESTUDIANTE'],
 } as const satisfies Record<string, readonly Role[]>
 

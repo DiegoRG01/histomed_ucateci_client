@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* La aplicación solo tiene tema claro. Sin esto, con el sistema operativo en modo oscuro se activarían los estilos
+   `dark:` de los componentes sobre fondo claro: el rojo de una alerta saldría al 60 % y su texto no se leería. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary: #0057a8;
   --color-primary-foreground: #ffffff;

@@ -5,17 +5,17 @@ const COOKIE_NAME = 'histomed_token'
 const PERFIL_COOKIE_NAME = 'histomed_perfil'
 
 /**
- * Cookies de sesión (CA-03, B6): sin `expires`, así que el navegador las borra al cerrarse. El `exp`
- * del token sigue siendo el límite duro (getToken lo comprueba). `sameSite: 'strict'` y, en
- * producción, `secure`. El `path` explícito garantiza que el cierre de sesión borre la misma cookie.
+ * Cookies de sesión (CA-03, B6): sin `expires`, así que el navegador las borra al cerrarse. El `exp` del token sigue siendo
+ * el límite duro (getToken lo comprueba). El `path` explícito garantiza que el cierre de sesión borre la misma cookie.
  *
- * El token sigue siendo legible desde JavaScript; pasar a una cookie HttpOnly requiere cambios en el
- * backend y queda diferido (plan, «Diferido a la fase de construcción»).
+ * `secure` depende de cómo se abrió la página, no de la compilación: en la evaluación se sirve por http en la red local
+ * (D-14) y el navegador descarta una cookie `Secure` que llega por http. Por http, el token y las contraseñas viajan sin
+ * cifrar: solo es aceptable en esa red, con datos sintéticos y cuentas de evaluación. Con datos reales hace falta https.
+ *
+ * El token sigue siendo legible desde JavaScript; pasar a una cookie HttpOnly requiere cambios en el backend.
  */
-const COOKIE_OPTIONS: Cookies.CookieAttributes = {
-  path: '/',
-  sameSite: 'strict',
-  secure: import.meta.env.PROD,
+export function opcionesCookie(protocolo: string = window.location.protocol): Cookies.CookieAttributes {
+  return { path: '/', sameSite: 'strict', secure: protocolo === 'https:' }
 }
 
 /**
@@ -48,8 +48,24 @@ export function peekToken(): string | null {
   return Cookies.get(COOKIE_NAME) ?? null
 }
 
+/** Usuario del token de la cookie, también si ya venció; `null` sin sesión. */
+export function cuentaActual(): string | null {
+  const token = peekToken()
+  return (token && decodeJwt(token)?.sub) || null
+}
+
+/**
+ * Para una respuesta que puede llegar tarde: devuelve una función que dice si sigue abierta la sesión de la misma cuenta.
+ * Si no, su resultado no se muestra ni se descarga: lo recibiría otra persona. Se compara el usuario y no el token, que
+ * cambia al renovarse.
+ */
+export function recordarCuenta(): () => boolean {
+  const cuenta = cuentaActual()
+  return () => cuentaActual() === cuenta
+}
+
 export function setToken(token: string, perfil?: PerfilSesion): void {
-  Cookies.set(COOKIE_NAME, token, COOKIE_OPTIONS)
+  Cookies.set(COOKIE_NAME, token, opcionesCookie())
   if (perfil) {
     setPerfil(perfil)
   } else {
@@ -58,7 +74,7 @@ export function setToken(token: string, perfil?: PerfilSesion): void {
 }
 
 export function setPerfil(perfil: PerfilSesion): void {
-  Cookies.set(PERFIL_COOKIE_NAME, JSON.stringify(perfil), COOKIE_OPTIONS)
+  Cookies.set(PERFIL_COOKIE_NAME, JSON.stringify(perfil), opcionesCookie())
 }
 
 export function getPerfil(): PerfilSesion | null {

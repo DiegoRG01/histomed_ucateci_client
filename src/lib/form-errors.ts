@@ -2,7 +2,7 @@ import type { UseFormSetError, FieldValues, Path } from 'react-hook-form'
 import { toast } from 'sonner'
 import { isApiError, MENSAJES_ERROR } from './api-client'
 
-const GENERICO = 'Ocurrió un error inesperado. Intente de nuevo; si se repite, avise al administrador del sistema.'
+const GENERICO = 'Ocurrió un error inesperado. Intente de nuevo; si se repite, avise a la persona encargada del sistema.'
 
 /** Respaldo por código cuando el servidor no envió un mensaje propio. */
 function mensajePorEstado(status: number): string {
@@ -21,7 +21,7 @@ function mensajePorEstado(status: number): string {
  * Texto único para toasts y estados de error (CA-04 + CEST-01, RNF-08). Usa el mensaje del
  * servidor, que ya dice cómo corregir; si falta, uno por código de estado. Con errores de campo,
  * los añade para que se vean aunque el formulario no tenga ese campo. `contexto` antecede al texto:
- * «No se pudo eliminar la alergia: …».
+ * «No se pudo eliminar la alergia: …». Si no se sabe si se guardó, el contexto se omite: afirmaría que no.
  */
 export function getErrorMessage(error: unknown, contexto?: string): string {
   let texto: string
@@ -37,6 +37,7 @@ export function getErrorMessage(error: unknown, contexto?: string): string {
   } else {
     texto = GENERICO
   }
+  if (texto === MENSAJES_ERROR.sinConfirmar) return texto
   return contexto ? `${contexto}: ${texto.charAt(0).toLowerCase()}${texto.slice(1)}` : texto
 }
 
@@ -64,5 +65,7 @@ export function mapApiErrorToForm<T extends FieldValues>(
     if (sinCampo.length) toast.error(sinCampo.join(' '))
     return
   }
-  toast.error(getErrorMessage(error))
+  const texto = getErrorMessage(error)
+  // Pide comprobar antes de repetir, y dos frases no se alcanzan a leer en el tiempo normal.
+  toast.error(texto, texto === MENSAJES_ERROR.sinConfirmar ? { duration: 15_000 } : undefined)
 }

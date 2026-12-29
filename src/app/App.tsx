@@ -1,10 +1,13 @@
+import { ErrorBoundary } from './ErrorBoundary'
 import { AppProviders } from './providers/AppProviders'
 import { AppRoutes } from './routes'
 
 function App() {
   return (
     <AppProviders>
-      <AppRoutes />
+      <ErrorBoundary>
+        <AppRoutes />
+      </ErrorBoundary>
     </AppProviders>
   )
 }

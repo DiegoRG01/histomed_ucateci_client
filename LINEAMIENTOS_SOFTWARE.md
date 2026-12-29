@@ -23,7 +23,8 @@
    2. este documento;
    3. el `CLAUDE.md` de cada repositorio;
    4. la carpeta `docs/` de cada repositorio: en el backend, `00-vision-y-alcance.md`, `02-modelo-dominio.md`,
-      `03-roadmap.md`, `planes/*` y `frontend/*`; en el cliente, `plans/*`, `cruds/*` y `superpowers/*`. Describen
+      `03-roadmap.md`, `planes/*` y `frontend/*`; en el cliente, `plans/*` (salvo
+      `plans/tesis/`, que son los planes vigentes), `cruds/*` y `superpowers/*`. Describen
       un diseño anterior a la tesis y quedan **sustituidos** en todo lo que contradigan a este documento.
 3. **No amplíes ni recortes el alcance por tu cuenta.** Un cambio de alcance obliga a cambiar la tesis, y eso lo
    decide el sustentante con su asesor. Si encuentras un conflicto o un hueco, detente, anótalo en
@@ -553,8 +554,8 @@ el código puede haber cambiado.
   describe la construcción en tres sprints a partir del catálogo validado y no menciona un código previo.
   Trátalo como **base técnica previa**: el registro de sprints debe reflejar con fechas reales qué se hizo y
   cuándo, sin retroactivos. Cómo declararlo en la tesis es la decisión D-09.
-- `docs/03-roadmap.md` (backend) y los planes de `docs/` de los dos repositorios describen el diseño anterior: no
-  los uses como estado del proyecto.
+- `docs/03-roadmap.md` (backend) y los planes de `docs/` de los dos repositorios, salvo `docs/plans/tesis/` del
+  cliente, describen el diseño anterior: no los uses como estado del proyecto.
 - En el backend, `docs/` está en `.gitignore`: un archivo nuevo ahí no se versiona; los 16 anteriores a esa regla sí. Los planes vigentes están en
   `tesis/planes/`. Los artefactos de la sección 8 y la
   evidencia de las pruebas van también en la carpeta versionada `tesis/` (por ejemplo,

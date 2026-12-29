@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { FileTextIcon, QrCodeIcon } from 'lucide-react'
 
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { MensajePagina } from '@/components/shared/MensajePagina'
 import { Button } from '@/components/ui/button'
@@ -27,8 +28,8 @@ export function CarnePage() {
     )
   }
 
-  if (!token || isError || !data) {
-    const invalido = !token || (isApiError(error) && (error.status === 404 || error.status === 400))
+  const invalido = !token || (isApiError(error) && (error.status === 404 || error.status === 400))
+  if (!data || invalido) {
     return (
       <div className="space-y-6">
         <PageHeader title="Carné de emergencia" />
@@ -69,9 +70,19 @@ export function CarnePage() {
           </Button>
         }
       />
+      {/* Falló una actualización: lo que ya se sabía, como una alergia grave, sigue a la vista. */}
+      {isError && (
+        <ErrorCarga
+          error={error}
+          contexto="No se pudieron actualizar los datos críticos"
+          onReintentar={() => void refetch()}
+          reintentando={isFetching}
+        />
+      )}
       <DatosCriticosPanel
         datos={data}
         sugerenciaSinContactos="Regístrelos desde la historia clínica del estudiante."
+        sinActualizar={isError}
       />
     </div>
   )

@@ -90,16 +90,24 @@ type DatosCriticosPanelProps = {
   datos: DatosCriticosResponse
   /** Qué hacer cuando no hay contactos de emergencia (cambia según quién mira el panel). */
   sugerenciaSinContactos?: string
+  /**
+   * Falló su última lectura, aunque todavía se esté reintentando. Lo que ya se sabía sigue a la vista, pero no se
+   * afirma que el estudiante no tenga alergias, condiciones o contactos.
+   */
+  sinActualizar?: boolean
 }
+
+const SIN_COMPROBAR = 'No se pudo comprobar.'
 
 /**
  * Datos críticos (RF-02, C1; glosario §12): tipo de sangre, alergias, condiciones preexistentes y
- * contactos de emergencia, en ese orden y en una sola tarjeta. Lo usan la historia clínica y el
- * carné QR. Todos los contactos se muestran, con el principal primero.
+ * contactos de emergencia, en ese orden y en una sola tarjeta. Lo usan la historia clínica, la visita,
+ * el carné QR y el portal del estudiante. Todos los contactos se muestran, con el principal primero.
  */
 export function DatosCriticosPanel({
   datos,
   sugerenciaSinContactos = 'Agréguelos en Editar historia clínica.',
+  sinActualizar = false,
 }: DatosCriticosPanelProps) {
   const contactos = [...datos.contactosEmergencia].sort(
     (a, b) => Number(b.esPrincipal) - Number(a.esPrincipal),
@@ -129,7 +137,7 @@ export function DatosCriticosPanel({
               ))}
             </ul>
           ) : (
-            <Vacio>Sin alergias registradas.</Vacio>
+            <Vacio>{sinActualizar ? SIN_COMPROBAR : 'Sin alergias registradas.'}</Vacio>
           )}
         </Bloque>
 
@@ -148,7 +156,9 @@ export function DatosCriticosPanel({
               ))}
             </div>
           ) : (
-            <Vacio>Sin condiciones preexistentes registradas.</Vacio>
+            <Vacio>
+              {sinActualizar ? SIN_COMPROBAR : 'Sin condiciones preexistentes registradas.'}
+            </Vacio>
           )}
         </Bloque>
 
@@ -159,6 +169,8 @@ export function DatosCriticosPanel({
                 <ItemContacto key={`${contacto.telefono}-${index}`} contacto={contacto} />
               ))}
             </ul>
+          ) : sinActualizar ? (
+            <Vacio>{SIN_COMPROBAR}</Vacio>
           ) : (
             <p className="flex items-start gap-1.5 text-sm font-medium text-foreground">
               <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />

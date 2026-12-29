@@ -15,6 +15,12 @@ export interface EstudianteResponse {
   seguroMedicoNombre: string | null
 }
 
+/** Fila de GET /estudiantes: identifica al estudiante, sin datos de salud, cédula ni contacto (RNF-07). */
+export type EstudianteResumenResponse = Pick<
+  EstudianteResponse,
+  'id' | 'matricula' | 'nombre' | 'apellido' | 'carreraNombre'
+>
+
 export type Sexo = 'M' | 'F' | 'OTRO'
 export type GrupoSanguineo =
   | 'O_POS'
@@ -120,6 +126,8 @@ export type AlergiaEstudianteResponse = {
   medicamentoId: number | null
   medicamentoNombre: string | null
   impideDonacionOverride: boolean | null
+  /** true: este antecedente no puede generar ninguna alerta. Ausente (API anterior a B04) = false. */
+  sinReglas?: boolean
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -155,6 +163,8 @@ export type CondicionPreexistenteEstudianteResponse = {
   fechaDiagnostico: string | null
   impideDonacionOverride: boolean | null
   activo: boolean | null
+  /** true: este antecedente no puede generar ninguna alerta. Ausente (API anterior a B04) = false. */
+  sinReglas?: boolean
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -6,11 +6,12 @@ import type {
   CreateEstudianteRequest,
   DatosCriticosResponse,
   EstudianteResponse,
+  EstudianteResumenResponse,
 } from '../types'
 
 export function searchEstudiantes(filtro: string) {
   return apiClient
-    .get<PageResponse<EstudianteResponse>>('/estudiantes', {
+    .get<PageResponse<EstudianteResumenResponse>>('/estudiantes', {
       params: { filtro, size: 8 },
     })
     .then((r) => r.data)
@@ -37,6 +38,13 @@ export function getCarne(token: string) {
     .then((r) => r.data)
 }
 
-export const estudiantesCrudApi = createResourceApi<EstudianteResponse, CreateEstudianteRequest>(
-  '/estudiantes',
-)
+type ParametrosListado = { filtro?: string; page?: number; size?: number }
+
+export const estudiantesCrudApi = {
+  ...createResourceApi<EstudianteResponse, CreateEstudianteRequest>('/estudiantes'),
+  /** El listado trae menos datos que el detalle (contratos §3). */
+  list: (params: ParametrosListado = {}) =>
+    apiClient
+      .get<PageResponse<EstudianteResumenResponse>>('/estudiantes', { params })
+      .then((r) => r.data),
+}

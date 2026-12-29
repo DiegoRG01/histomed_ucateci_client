@@ -1,12 +1,16 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FileTextIcon, InfoIcon } from 'lucide-react'
 
 import { PageHeader } from '@/components/shared/PageHeader'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
+import { MensajePagina } from '@/components/shared/MensajePagina'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/ui/skeleton'
+import { isApiError } from '@/lib/api-client'
+import { getErrorMessage } from '@/lib/form-errors'
 import { useEstudiantes } from '../hooks/use-estudiantes'
 import type { EstudianteResponse } from '../types'
 import { IdentificacionTab } from './IdentificacionTab'
@@ -29,10 +33,17 @@ export function EstudianteFormPage() {
   const estudianteIdFromUrl =
     parsedId !== undefined && Number.isInteger(parsedId) && parsedId > 0 ? parsedId : undefined
 
-  const { data: estudianteData, isLoading } = useEstudiantes.useGetById(estudianteIdFromUrl)
-  const [creado, setCreado] = useState<EstudianteResponse | null>(null)
+  const {
+    data: estudianteData,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useEstudiantes.useGetById(estudianteIdFromUrl)
 
-  const estudiante = estudianteIdFromUrl ? (estudianteData ?? null) : creado
+  // Solo el de la dirección: en «Registrar estudiante» no puede quedar el que se registró antes.
+  const estudiante = estudianteIdFromUrl ? (estudianteData ?? null) : null
   const estudianteId = estudiante?.id
   const historiaHabilitada = estudianteId !== undefined
 
@@ -49,8 +60,7 @@ export function EstudianteFormPage() {
 
   function handleGuardado(result: EstudianteResponse) {
     if (!estudianteIdFromUrl) {
-      // Siguiente paso del flujo (D5, D6): registrar los datos críticos.
-      setCreado(result)
+      // Siguiente paso del flujo (D5, D6): registrar los datos críticos. Sus datos ya están en la caché.
       navigate(`/estudiantes/${result.id}/editar?tab=${PESTANA_HISTORIA}`, { replace: true })
     }
   }
@@ -61,11 +71,42 @@ export function EstudianteFormPage() {
 
   const titulo = estudianteIdFromUrl ? 'Editar historia clínica' : 'Registrar estudiante'
 
-  if (estudianteIdFromUrl && isLoading) {
+  if (estudianteIdFromUrl && !estudianteData) {
+    if (isLoading) {
+      return (
+        <div className="space-y-6">
+          <PageHeader title={titulo} />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      )
+    }
+    // Sin los datos no se muestra el formulario: vacío, registraría a otro estudiante.
+    const noExiste = isApiError(error) && error.status === 404
     return (
       <div className="space-y-6">
         <PageHeader title={titulo} />
-        <Skeleton className="h-64 w-full" />
+        <MensajePagina
+          titulo={
+            noExiste ? 'No se encontró al estudiante' : 'No se pudo abrir la historia clínica para editarla'
+          }
+          descripcion={
+            noExiste
+              ? 'El estudiante no existe o fue desactivado. Búsquelo por nombre o matrícula en Estudiantes.'
+              : getErrorMessage(error)
+          }
+          acciones={
+            <>
+              {!noExiste && (
+                <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
+                  Reintentar
+                </Button>
+              )}
+              <Button asChild>
+                <Link to="/estudiantes">Ir a Estudiantes</Link>
+              </Button>
+            </>
+          }
+        />
       </div>
     )
   }
@@ -89,8 +130,19 @@ export function EstudianteFormPage() {
           {estudiante.nombre} {estudiante.apellido} · Matrícula {estudiante.matricula}
         </p>
       )}
+      {/* Falló una actualización: los datos anteriores siguen y no se borra lo que se está escribiendo. */}
+      {isError && (
+        <ErrorCarga
+          error={error}
+          contexto="No se pudieron volver a cargar los datos del estudiante"
+          onReintentar={() => void refetch()}
+          reintentando={isFetching}
+        />
+      )}
 
-      <Tabs value={pestanaActiva} onValueChange={cambiarPestana}>
+      {/* La página no se desmonta al pasar de un estudiante a otro (Atrás, buscador). Con la clave, lo
+          escrito para uno nunca queda en los formularios del otro. */}
+      <Tabs key={estudianteId} value={pestanaActiva} onValueChange={cambiarPestana}>
         <TabsList>
           <TabsTrigger value={PESTANA_IDENTIFICACION}>Identificación</TabsTrigger>
           <BloqueableTabsTrigger value={PESTANA_HISTORIA} habilitado={historiaHabilitada}>
@@ -103,7 +155,13 @@ export function EstudianteFormPage() {
         </TabsContent>
 
         <TabsContent value={PESTANA_HISTORIA}>
-          {estudianteId !== undefined && <HistoriaClinicaTab estudianteId={estudianteId} />}
+          {estudiante && (
+            <HistoriaClinicaTab
+              estudianteId={estudiante.id}
+              grupoSanguineo={estudiante.grupoSanguineo}
+              onIrAIdentificacion={() => cambiarPestana(PESTANA_IDENTIFICACION)}
+            />
+          )}
         </TabsContent>
       </Tabs>
     </div>

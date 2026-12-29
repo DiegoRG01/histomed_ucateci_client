@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
+import { textoListaVacia } from '@/lib/lista-vacia'
 import { useMedicamentosHabituales } from '../hooks/use-medicamentos-habituales'
 import type { MedicamentoHabitualRequest, MedicamentoHabitualResponse } from '../types'
 import {
@@ -41,7 +43,7 @@ type MedicamentosHabitualesSectionProps = {
 
 export function MedicamentosHabitualesSection({ estudianteId }: MedicamentosHabitualesSectionProps) {
   const medicamentosHabitualesHooks = useMedicamentosHabituales(estudianteId)
-  const { data, isLoading } = medicamentosHabitualesHooks.useList()
+  const { data, isPending, isError, error, refetch, isFetching } = medicamentosHabitualesHooks.useList()
   const createMutation = medicamentosHabitualesHooks.useCreate()
   const updateMutation = medicamentosHabitualesHooks.useUpdate()
   const removeMutation = medicamentosHabitualesHooks.useRemove()
@@ -91,52 +93,78 @@ export function MedicamentosHabitualesSection({ estudianteId }: MedicamentosHabi
         <CardTitle>{editing ? 'Editar medicamento habitual' : 'Medicamentos habituales'}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
-        <MedicamentoHabitualForm
-          form={form}
-          onSubmit={onSubmit}
-          onCancel={cancelEdit}
-          isPending={createMutation.isPending || updateMutation.isPending}
-          editando={editing !== null}
-        />
+        {isError && (
+          <ErrorCarga
+            error={error}
+            contexto="No se pudieron cargar los medicamentos habituales"
+            onReintentar={() => void refetch()}
+            reintentando={isFetching}
+          />
+        )}
+        {/* Si falló y no hay lista, no se sabe qué está registrado: no se ofrece agregar. */}
+        {(isPending || data !== undefined) && (
+          <>
+            <MedicamentoHabitualForm
+              form={form}
+              onSubmit={onSubmit}
+              onCancel={cancelEdit}
+              isPending={createMutation.isPending || updateMutation.isPending}
+              editando={editing !== null}
+            />
 
-        <DataTable
-          columns={columns}
-          data={data ?? []}
-          isLoading={isLoading}
-          emptyMessage="Sin medicamentos habituales registrados."
-          rowActions={(row) => (
-            <div className="flex gap-1">
-              <Button variant="ghost" size="icon-xs" onClick={() => {
-                setEditing(row)
-                form.reset({
-                  medicamentoId: row.medicamentoId,
-                  dosis: row.dosis ?? '',
-                  frecuencia: row.frecuencia ?? '',
-                })
-              }}>
-                <PencilIcon />
-              </Button>
-              <ConfirmDeleteDialog
-                trigger={
-                  <Button variant="ghost" size="icon-xs">
-                    <Trash2Icon />
+            <DataTable
+              columns={columns}
+              data={data ?? []}
+              isLoading={isPending}
+              emptyMessage={textoListaVacia({ isFetching, isError }, 'Sin medicamentos habituales registrados.')}
+              rowActions={(row) => (
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Editar el medicamento habitual ${row.medicamentoNombre}`}
+                    onClick={() => {
+                      setEditing(row)
+                      form.reset({
+                        medicamentoId: row.medicamentoId,
+                        dosis: row.dosis ?? '',
+                        frecuencia: row.frecuencia ?? '',
+                      })
+                    }}
+                  >
+                    <PencilIcon />
                   </Button>
-                }
-                title="Eliminar medicamento habitual"
-                description={`¿Desea eliminar «${row.medicamentoNombre}» de los medicamentos habituales del estudiante?`}
-                onConfirm={() =>
-                  removeMutation.mutate(row.id, {
-                    onError: (error) =>
-                      toast.error(getErrorMessage(error, 'No se pudo eliminar el medicamento habitual')),
-                  })
-                }
-                isPending={removeMutation.isPending}
-                confirmLabel="Eliminar"
-                pendingLabel="Eliminando..."
-              />
-            </div>
-          )}
-        />
+                  <ConfirmDeleteDialog
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Eliminar el medicamento habitual ${row.medicamentoNombre}`}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    }
+                    title="Eliminar medicamento habitual"
+                    description={`¿Desea eliminar «${row.medicamentoNombre}» de los medicamentos habituales del estudiante?`}
+                    onConfirm={() =>
+                      removeMutation.mutate(row.id, {
+                        onSuccess: () => {
+                          if (editing?.id === row.id) cancelEdit()
+                          toast.success('Medicamento habitual eliminado de la historia clínica')
+                        },
+                        onError: (error) =>
+                          toast.error(getErrorMessage(error, 'No se pudo eliminar el medicamento habitual')),
+                      })
+                    }
+                    isPending={removeMutation.isPending}
+                    confirmLabel="Eliminar"
+                    pendingLabel="Eliminando…"
+                  />
+                </div>
+              )}
+            />
+          </>
+        )}
       </CardContent>
     </Card>
   )

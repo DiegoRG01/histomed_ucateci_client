@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { ErrorCampo } from "@/components/shared/ErrorCampo";
+import { ErrorCarga } from "@/components/shared/ErrorCarga";
 import { LeyendaObligatorios } from "@/components/shared/LeyendaObligatorios";
 import { useCarreras } from "@/features/catalogos/hooks/useCarreras";
 import { useSegurosMedicos } from "@/features/catalogos/hooks/useSegurosMedicos";
@@ -81,21 +82,21 @@ export function EstudianteForm({
   isPending,
   fechaMaxima,
 }: EstudianteFormProps) {
-  const { data: carrerasData } = useCarreras();
-  const carreras = carrerasData ?? [];
-  const { data: segurosData } = useSegurosMedicos();
-  const seguros = segurosData ?? [];
+  const carreras = useCarreras();
+  const seguros = useSegurosMedicos();
   const errors = form.formState.errors;
   const validarAlCambiar = { shouldValidate: form.formState.isSubmitted };
 
-  const carreraOptions: ComboboxOption[] = carreras.map((carrera) => ({
-    value: String(carrera.id),
-    label: carrera.nombre,
-  }));
+  const carreraOptions: ComboboxOption[] = (carreras.data ?? []).map(
+    (carrera) => ({
+      value: String(carrera.id),
+      label: carrera.nombre,
+    }),
+  );
 
   const seguroMedicoOptions: ComboboxOption[] = [
     { value: "", label: "Sin seguro médico" },
-    ...seguros.map((seguro) => ({
+    ...(seguros.data ?? []).map((seguro) => ({
       value: String(seguro.id),
       label: seguro.nombre,
     })),
@@ -175,7 +176,7 @@ export function EstudianteForm({
               )
             }
             placeholder="Seleccione el tipo de sangre"
-            searchPlaceholder="Buscar tipo de sangre..."
+            searchPlaceholder="Buscar tipo de sangre…"
             emptyText="No hay tipos de sangre con ese valor."
             {...aria("grupoSanguineo", errors.grupoSanguineo?.message)}
           />
@@ -225,7 +226,7 @@ export function EstudianteForm({
               form.setValue("sexo", value as Sexo, validarAlCambiar)
             }
             placeholder="Seleccione el sexo"
-            searchPlaceholder="Buscar..."
+            searchPlaceholder="Buscar…"
             emptyText="No hay opciones con ese texto."
             {...aria("sexo", errors.sexo?.message)}
           />
@@ -249,7 +250,7 @@ export function EstudianteForm({
 
         <Campo
           id="telefono"
-          etiqueta="Teléfono"
+          etiqueta="Teléfono (opcional)"
           error={errors.telefono?.message}
         >
           <Input
@@ -257,7 +258,7 @@ export function EstudianteForm({
             type="tel"
             inputMode="tel"
             {...form.register("telefono")}
-            placeholder="Opcional; por ejemplo, 809-555-0101"
+            placeholder="Por ejemplo, 809-555-0101"
             autoComplete="off"
             {...aria("telefono", errors.telefono?.message)}
           />
@@ -277,15 +278,24 @@ export function EstudianteForm({
               form.setValue("carreraId", Number(value), validarAlCambiar)
             }
             placeholder="Seleccione la carrera"
-            searchPlaceholder="Buscar carrera..."
+            searchPlaceholder="Buscar carrera…"
             emptyText="No hay carreras con ese nombre."
+            disabled={carreras.data === undefined}
             {...aria("carreraId", errors.carreraId?.message)}
           />
+          {carreras.isError && (
+            <ErrorCarga
+              error={carreras.error}
+              contexto="No se pudieron cargar las carreras"
+              onReintentar={() => void carreras.refetch()}
+              reintentando={carreras.isFetching}
+            />
+          )}
         </Campo>
 
         <Campo
           id="seguroMedicoId"
-          etiqueta="Seguro médico"
+          etiqueta="Seguro médico (opcional)"
           error={errors.seguroMedicoId?.message}
         >
           <Combobox
@@ -299,11 +309,24 @@ export function EstudianteForm({
                 validarAlCambiar,
               )
             }
-            placeholder="Sin seguro médico"
-            searchPlaceholder="Buscar seguro..."
+            placeholder={
+              seguros.data === undefined
+                ? "Seguro médico sin cargar"
+                : "Sin seguro médico"
+            }
+            searchPlaceholder="Buscar seguro…"
             emptyText="No hay seguros con ese nombre."
+            disabled={seguros.data === undefined}
             {...aria("seguroMedicoId", errors.seguroMedicoId?.message)}
           />
+          {seguros.isError && (
+            <ErrorCarga
+              error={seguros.error}
+              contexto="No se pudieron cargar los seguros médicos"
+              onReintentar={() => void seguros.refetch()}
+              reintentando={seguros.isFetching}
+            />
+          )}
         </Campo>
       </div>
 

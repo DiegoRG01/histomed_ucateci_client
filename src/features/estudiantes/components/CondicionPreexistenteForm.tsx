@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 
 import { Label } from '@/components/ui/label'
@@ -16,7 +17,10 @@ type CondicionPreexistenteFormProps = {
   onSubmit: (values: CondicionPreexistenteFormValues) => Promise<void>
   onCancel: () => void
   isPending: boolean
-  catalogo: CondicionPreexistenteCatalogo[]
+  /** Catálogo de condiciones; `undefined` mientras no se ha podido cargar. */
+  catalogo: CondicionPreexistenteCatalogo[] | undefined
+  /** Aviso de que el catálogo no se pudo cargar; va debajo del selector. */
+  errorCatalogo?: ReactNode
   /** Condiciones ya registradas al estudiante: no se ofrecen de nuevo. */
   condicionIdsExcluidas: number[]
   editando: boolean
@@ -28,10 +32,12 @@ export function CondicionPreexistenteForm({
   onSubmit,
   onCancel,
   isPending,
-  catalogo,
+  catalogo: catalogoCargado,
+  errorCatalogo,
   condicionIdsExcluidas,
   editando,
 }: CondicionPreexistenteFormProps) {
+  const catalogo = catalogoCargado ?? []
   const condicionId = form.watch('condicionId')
   const error = form.formState.errors.condicionId?.message
   const seleccionada = catalogo.find((c) => c.id === condicionId)
@@ -61,8 +67,9 @@ export function CondicionPreexistenteForm({
             })
           }
           placeholder="Seleccione la condición"
-          searchPlaceholder="Buscar condición..."
-          emptyText="No está en el catálogo; pida que la agreguen."
+          searchPlaceholder="Buscar condición…"
+          emptyText="No está en el catálogo. Avise a la persona responsable del dispensario para que se agregue."
+          disabled={catalogoCargado === undefined}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'condicion-catalogo-error' : undefined}
         />
@@ -73,6 +80,7 @@ export function CondicionPreexistenteForm({
           <p className="text-xs text-muted-foreground">Esta condición impide donar sangre.</p>
         )}
         <ErrorCampo id="condicion-catalogo-error" mensaje={error} />
+        {errorCatalogo}
       </div>
 
       <div className="flex justify-end gap-2">

@@ -46,35 +46,34 @@ export function MedicoReferenciaForm({ form, onSubmit, isPending }: MedicoRefere
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="medico-especialidad">Especialidad</Label>
+          <Label htmlFor="medico-especialidad">Especialidad (opcional)</Label>
           <Input
             id="medico-especialidad"
             {...form.register('especialidad')}
-            placeholder="Opcional; por ejemplo, Medicina interna"
+            placeholder="Por ejemplo, Medicina interna"
             {...aria('medico-especialidad', errors.especialidad?.message)}
           />
           <ErrorCampo id="medico-especialidad-error" mensaje={errors.especialidad?.message} />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="medico-telefono">Teléfono</Label>
+          <Label htmlFor="medico-telefono">Teléfono (opcional)</Label>
           <Input
             id="medico-telefono"
             type="tel"
             inputMode="tel"
             {...form.register('telefono')}
-            placeholder="Opcional; por ejemplo, 809-555-0101"
+            placeholder="Por ejemplo, 809-555-0101"
             {...aria('medico-telefono', errors.telefono?.message)}
           />
           <ErrorCampo id="medico-telefono-error" mensaje={errors.telefono?.message} />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="medico-hospital">Hospital o clínica</Label>
+          <Label htmlFor="medico-hospital">Hospital o clínica (opcional)</Label>
           <Input
             id="medico-hospital"
             {...form.register('hospitalClinica')}
-            placeholder="Opcional"
             {...aria('medico-hospital', errors.hospitalClinica?.message)}
           />
           <ErrorCampo id="medico-hospital-error" mensaje={errors.hospitalClinica?.message} />

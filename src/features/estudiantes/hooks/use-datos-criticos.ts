@@ -6,9 +6,14 @@ import { CLAVES_ESTUDIANTE } from '../query-keys'
  * Política de las lecturas clínicas: cada GET queda en la bitácora (RF-08), así que no se vuelve
  * a pedir al enfocar la ventana y se reutiliza lo leído durante 30 s. Las mutaciones de la
  * historia invalidan estas claves.
+ *
+ * Sin red, la lectura falla y la pantalla lo dice. En pausa, que es lo normal en React Query, seguiría
+ * mostrando lo anterior como si fuera de ahora. Al volver la red no se repite sola: se pulsa «Reintentar».
  */
 export const POLITICA_LECTURA_CLINICA = {
   refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  networkMode: 'always',
   staleTime: 30_000,
 } as const
 

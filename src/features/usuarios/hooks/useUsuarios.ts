@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
+import { releerAlGuardar } from '@/lib/resultado-incierto'
 import { isRole } from '@/types/role'
 import type { PageResponse } from '@/types/pagination'
 import type {
@@ -54,7 +55,7 @@ export function useCreateUsuario() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: usuariosApi.create,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['usuarios'] }),
+    ...releerAlGuardar(() => qc.invalidateQueries({ queryKey: ['usuarios'] })),
   })
 }
 
@@ -63,7 +64,7 @@ export function useUpdateUsuario() {
   return useMutation({
     mutationFn: ({ id, body }: { id: number; body: UpdateUsuarioRequest }) =>
       usuariosApi.update(id, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['usuarios'] }),
+    ...releerAlGuardar(() => qc.invalidateQueries({ queryKey: ['usuarios'] })),
   })
 }
 
@@ -72,7 +73,7 @@ export function useDesactivarUsuario() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: usuariosApi.desactivar,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['usuarios'] }),
+    ...releerAlGuardar(() => qc.invalidateQueries({ queryKey: ['usuarios'] })),
   })
 }
 
@@ -81,7 +82,7 @@ export function useActivarUsuario() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: usuariosApi.activar,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['usuarios'] }),
+    ...releerAlGuardar(() => qc.invalidateQueries({ queryKey: ['usuarios'] })),
   })
 }
 

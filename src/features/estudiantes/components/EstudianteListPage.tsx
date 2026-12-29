@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FileTextIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react'
+import {
+  FileTextIcon,
+  IdCardIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  Trash2Icon,
+} from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -8,21 +15,18 @@ import { Input } from '@/components/ui/input'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { PaginationBar } from '@/components/shared/Pagination'
 import { usePermiso } from '@/features/auth/hooks/usePermiso'
+import { iniciarMedicion } from '@/lib/cronometraje'
 import { getErrorMessage } from '@/lib/form-errors'
+import { normalizarFiltro } from '../busqueda'
 import { useEstudiantes } from '../hooks/use-estudiantes'
-import { etiquetaTipoSangre } from '../labels'
-import type { EstudianteResponse } from '../types'
-
-/** Quita los espacios de los extremos y junta los internos: «Juan   Pérez» → «Juan Pérez». */
-function normalizarFiltro(valor: string) {
-  return valor.trim().replace(/\s+/g, ' ')
-}
+import type { EstudianteResumenResponse } from '../types'
 
 /**
  * Búsqueda de estudiantes por nombre, apellido o matrícula (RF-02, C2). Cada fila lleva a la
- * historia clínica del estudiante.
+ * historia clínica del estudiante. La lista solo identifica: sin datos de salud ni cédula (RNF-07).
  */
 export function EstudianteListPage() {
   const navigate = useNavigate()
@@ -35,7 +39,7 @@ export function EstudianteListPage() {
   const puedeEditar = usePermiso('historiaEditar')
   const puedeDesactivar = usePermiso('estudiantesDesactivar')
 
-  const { data, isLoading, isError, error, refetch } = useEstudiantes.useList({
+  const { data, isPending, isError, error, refetch, isFetching } = useEstudiantes.useList({
     filtro: debouncedFiltro,
     page,
     size: 10,
@@ -53,16 +57,15 @@ export function EstudianteListPage() {
     setPage(0)
   }
 
-  function desactivar(row: EstudianteResponse) {
+  function desactivar(row: EstudianteResumenResponse) {
     removeMutation.mutate(row.id, {
       onSuccess: () => toast.success(`Estudiante desactivado: ${row.nombre} ${row.apellido}`),
       onError: (e) => toast.error(getErrorMessage(e, 'No se pudo desactivar al estudiante')),
     })
   }
 
-  const columns: Column<EstudianteResponse>[] = [
+  const columns: Column<EstudianteResumenResponse>[] = [
     { header: 'Matrícula', cell: (row) => row.matricula },
-    { header: 'Cédula', cell: (row) => row.cedula },
     {
       header: 'Nombre completo',
       cell: (row) =>
@@ -78,15 +81,72 @@ export function EstudianteListPage() {
         ),
     },
     { header: 'Carrera', cell: (row) => row.carreraNombre },
-    { header: 'Tipo de sangre', cell: (row) => etiquetaTipoSangre(row.grupoSanguineo) },
-    { header: 'Seguro médico', cell: (row) => row.seguroMedicoNombre ?? '—' },
   ]
 
-  const mensajeVacio = isError
-    ? getErrorMessage(error, 'No se pudo cargar la lista de estudiantes')
-    : debouncedFiltro
-      ? `Ningún estudiante coincide con «${debouncedFiltro}». Revise la ortografía o busque por matrícula.`
-      : 'No hay estudiantes registrados.'
+  const mensajeVacio = debouncedFiltro
+    ? `Ningún estudiante coincide con «${debouncedFiltro}». Revise la ortografía o busque por matrícula.`
+    : 'No hay estudiantes registrados.'
+
+  function acciones(row: EstudianteResumenResponse) {
+    const nombre = `${row.nombre} ${row.apellido}`
+    return (
+      <div className="flex gap-1">
+        {puedeVer && (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Ver historia clínica de ${nombre}`}
+            title={`Ver historia clínica de ${nombre}`}
+            asChild
+          >
+            <Link to={`/estudiantes/${row.id}`}>
+              <FileTextIcon />
+            </Link>
+          </Button>
+        )}
+        {puedeEditar && (
+          <>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Editar historia clínica de ${nombre}`}
+              title={`Editar historia clínica de ${nombre}`}
+              onClick={() => navigate(`/estudiantes/${row.id}/editar?tab=historia-clinica`)}
+            >
+              <PencilIcon />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Editar identificación de ${nombre}`}
+              title={`Editar identificación de ${nombre}`}
+              onClick={() => navigate(`/estudiantes/${row.id}/editar`)}
+            >
+              <IdCardIcon />
+            </Button>
+          </>
+        )}
+        {puedeDesactivar && (
+          <ConfirmDeleteDialog
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Desactivar a ${nombre}`}
+                title={`Desactivar a ${nombre}`}
+              >
+                <Trash2Icon />
+              </Button>
+            }
+            title="Desactivar estudiante"
+            description={`¿Desea desactivar a «${nombre}»? Dejará de aparecer en las búsquedas. Si tiene visitas registradas o figura en una campaña de donación, el sistema no lo permitirá.`}
+            onConfirm={() => desactivar(row)}
+            isPending={removeMutation.isPending}
+          />
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -106,75 +166,41 @@ export function EstudianteListPage() {
         <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={filtro}
-          onChange={(e) => setFiltro(e.target.value)}
+          onChange={(e) => {
+            if (filtro === '' && e.target.value !== '') iniciarMedicion('lista')
+            setFiltro(e.target.value)
+          }}
           placeholder="Buscar por nombre, apellido o matrícula"
           aria-label="Buscar estudiantes por nombre, apellido o matrícula"
           className="pl-9"
         />
       </div>
 
-      <DataTable
-        columns={columns}
-        data={data?.content ?? []}
-        isLoading={isLoading}
-        emptyMessage={mensajeVacio}
-        rowActions={
-          puedeVer || puedeEditar || puedeDesactivar
-            ? (row) => (
-                <div className="flex gap-1">
-                  {puedeVer && (
-                    <Button variant="ghost" size="icon-xs" aria-label="Ver historia clínica" title="Ver historia clínica" asChild>
-                      <Link to={`/estudiantes/${row.id}`}>
-                        <FileTextIcon />
-                      </Link>
-                    </Button>
-                  )}
-                  {puedeEditar && (
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Editar historia clínica"
-                      title="Editar historia clínica"
-                      onClick={() => navigate(`/estudiantes/${row.id}/editar`)}
-                    >
-                      <PencilIcon />
-                    </Button>
-                  )}
-                  {puedeDesactivar && (
-                    <ConfirmDeleteDialog
-                      trigger={
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label="Desactivar estudiante"
-                          title="Desactivar estudiante"
-                        >
-                          <Trash2Icon />
-                        </Button>
-                      }
-                      title="Desactivar estudiante"
-                      description={`¿Desea desactivar a «${row.nombre} ${row.apellido}»? Dejará de aparecer en las búsquedas.`}
-                      onConfirm={() => desactivar(row)}
-                      isPending={removeMutation.isPending}
-                    />
-                  )}
-                </div>
-              )
-            : undefined
-        }
-      />
-
       {isError && (
-        <Button variant="outline" onClick={() => refetch()}>
-          Reintentar
-        </Button>
+        <ErrorCarga
+          error={error}
+          contexto="No se pudo cargar la lista de estudiantes"
+          onReintentar={() => void refetch()}
+          reintentando={isFetching}
+        />
       )}
+      {(isPending || data !== undefined) && (
+        <>
+          <DataTable
+            columns={columns}
+            data={data?.content ?? []}
+            isLoading={isPending}
+            emptyMessage={mensajeVacio}
+            rowActions={puedeVer || puedeEditar || puedeDesactivar ? acciones : undefined}
+          />
 
-      <PaginationBar
-        page={data?.number ?? 0}
-        totalPages={data?.totalPages ?? 0}
-        onPageChange={setPage}
-      />
+          <PaginationBar
+            page={data?.number ?? 0}
+            totalPages={data?.totalPages ?? 0}
+            onPageChange={setPage}
+          />
+        </>
+      )}
     </div>
   )
 }

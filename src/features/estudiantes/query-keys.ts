@@ -13,6 +13,8 @@ export const CLAVES_ESTUDIANTE = {
   contactos: (id: number) => ['estudiantes', id, 'contactos'] as const,
   medicamentosHabituales: (id: number) => ['estudiantes', id, 'medicamentos-habituales'] as const,
   medicoReferencia: (id: number) => ['estudiantes', id, 'medico-referencia'] as const,
+  visitas: (id: number) => ['estudiantes', id, 'visitas'] as const,
+  administraciones: (id: number) => ['estudiantes', id, 'administraciones'] as const,
   carne: (token: string) => ['carne', token] as const,
   catalogoAlergias: ['catalogos', 'alergias'] as const,
   catalogoCondicionesPreexistentes: ['catalogos', 'condiciones-preexistentes'] as const,

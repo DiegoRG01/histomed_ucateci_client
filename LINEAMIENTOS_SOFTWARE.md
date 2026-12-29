@@ -1,6 +1,6 @@
 # Lineamientos de desarrollo del software — HistoMed UCATECI
 
-> Versión 1.2 · 14 de diciembre de 2026 (§10 actualizada tras la adaptación del código; decisiones D-02, D-04 a D-07 y D-12 resueltas) · Derivado de la tesis «Sistema de información de historias clínicas y
+> Versión 1.4 · 27 de diciembre de 2026 (§6, §8 y §10 precisadas con la tesis; decisiones D-03 y D-13 a D-16 resueltas) · Derivado de la tesis «Sistema de información de historias clínicas y
 > dispensario médico para estudiantes de la Universidad Católica del Cibao, 2026-2027» (versión guardada el
 > 13-dic-2026, 20:06).
 >
@@ -125,9 +125,11 @@ marcado como **(propuesta)** o remite a una decisión abierta (D-nn).
 ### RF-06 · Alertas clínicas [Alc 5 · E4 · A5 · C5 · CP-01]
 - Las alertas se generan a partir de un **catálogo de reglas** que relaciona cada **alergia** o **condición
   preexistente** con los **principios activos o grupos terapéuticos contraindicados**.
-- Se evalúan **al registrar una visita y al administrar un medicamento**. Interpretación adoptada: la evaluación
-  se ejecuta cada vez que se registra un medicamento para un estudiante, dentro de la visita o como
-  administración; ninguna administración se guarda sin pasar por las reglas (confirmar, ver decisión D-03).
+- Se evalúan **al registrar una visita y al administrar un medicamento** (D-03, resuelta). Al registrar la visita de
+  un estudiante con alergias o condiciones que tienen reglas, la alerta muestra esos antecedentes y lo
+  contraindicado, se confirma con un clic y queda guardada. Al administrar se evalúa de nuevo cada medicamento, y la
+  confirmación exige un motivo; ninguna administración se guarda sin pasar por las reglas. Un medicamento sin
+  principio activo registrado también genera una alerta, porque no se pudo evaluar (D-13).
 - La alerta se **distingue visualmente** y **exige una confirmación explícita** para continuar [C5].
   (Propuesta) La confirmación queda registrada: quién, cuándo y qué alerta.
 - Debe dispararse en el **100 %** de los conflictos sembrados de alergia y de condición preexistente. En los casos
@@ -245,12 +247,13 @@ Notas:
 | Historia clínica | Composition / Condition / AllergyIntolerance / Observation (tipo de sangre) / Patient.contact (contactos de emergencia) |
 | Medicamento administrado | MedicationAdministration |
 | Inventario de medicamento | Medication / InventoryItem / InventoryReport |
-| Alerta de alergia o condición / de existencia mínima | DetectedIssue con AllergyIntolerance o Condition / Flag o Task |
+| Alerta de alergia o condición / existencia mínima | DetectedIssue con AllergyIntolerance o Condition / Flag o Task |
 | Rol y permiso | Practitioner / PractitionerRole (personal); Patient (rol estudiante); Permission (reglas de acceso) |
 | Bitácora de auditoría | AuditEvent |
 
 Mantén un documento de correspondencia entidad → recurso (y, donde aplique, campo → elemento) que el Panel B
-pueda revisar junto con el modelo entidad-relación.
+pueda revisar junto con el modelo entidad-relación. Son `tesis/correspondencia-fhir.md` y
+`tesis/modelo-entidad-relacion.md`, en el backend.
 
 (Propuesta) Para que D7 se cumpla sin huecos y para que almacén pueda atender las alertas, el modelo incluye
 como entidades persistentes la alerta clínica (DetectedIssue), la alerta de existencia mínima con su estado (Flag
@@ -282,8 +285,8 @@ mapeable a Observation.
 - **Se elimina:** lotes, fechas de vencimiento, FEFO, alertas de vencimiento y trazabilidad por lote (exclusión f).
   El saldo es la suma de los movimientos.
 - **Se conserva como valor agregado:** órdenes de requisición, campañas de donación con envío de correos y carné
-  de emergencia con QR. El carné **exige una sesión de enfermería** y cada apertura queda en la bitácora. Estas
-  funciones no deben alterar los datos del escenario de prueba ni los criterios de aceptación, y conviene
+  de emergencia con QR. El carné **exige una sesión de enfermería** y cada apertura queda en la bitácora. Las
+  requisiciones y las campañas tienen sus pantallas en el cliente (D-15). Estas funciones no deben alterar los datos del escenario de prueba ni los criterios de aceptación, y conviene
   mencionarlas en la tesis como valor agregado (con el asesor).
 - **Se conservan sin cambios** los datos de seguro, médico de referencia, medicamentos habituales y signos
   vitales; la historia clínica muestra primero los datos críticos (riesgo asumido frente a B7).
@@ -347,12 +350,12 @@ sistema muestra el resultado esperado. Los estudiantes no participan en la prueb
 verifica con pruebas funcionales y de acceso, y con el ítem B2 del Panel B.
 
 ### Protocolo de cronometraje (Anexo 7)
-- Cada persona de enfermería hace primero una consulta de práctica, sin cronometrar, con un caso que no se
+- Cada persona de enfermería hace primero la misma consulta de práctica, sin cronometrar, con un caso que no se
   reutiliza.
 - Después se hacen al menos 10 consultas en total, el mismo número por persona, con casos nuevos asignados por
   sorteo.
 - El tiempo va desde que se inicia la búsqueda del estudiante hasta que se ven los cuatro datos críticos.
-- Los datos sintéticos deben incluir, por tanto, al menos un caso de práctica por persona y al menos 10 casos
+- Los datos sintéticos deben incluir, por tanto, un caso de práctica común y al menos 10 casos
   nuevos para la medición.
 
 ### Lista de cotejo del Panel B (Anexo 5, 29 ítems)
@@ -448,7 +451,8 @@ Una historia de usuario está terminada cuando:
 2. supera sus criterios de aceptación y sus casos de prueba;
 3. queda vinculada en la matriz de trazabilidad.
 
-Para los agentes se añade: pruebas automáticas en verde con la salida observada, autorización verificada en el
+Para los agentes se añade: pruebas automáticas del backend en verde con la salida observada (el cliente no las lleva,
+D-16: sus casos se comprueban en el navegador), `pnpm lint` y `pnpm build` en verde en el cliente, autorización verificada en el
 backend para cada rol y, si toca historias clínicas, lecturas y escrituras registradas en la bitácora.
 
 ### Trazabilidad e identificadores
@@ -467,7 +471,8 @@ La matriz de trazabilidad vincula cada requisito con: **fuente** (entrevista, cu
 o antecedentes y marco teórico), **entidad** del modelo, **rol** autorizado, **historia de usuario**, **sprint**,
 **ítem del alcance** y **caso de prueba**. Indicadores de V3 que salen de ella: 8 de 8 ítems del alcance
 cubiertos; 100 % de requisitos trazados; ≥ 90 % de historias terminadas y 100 % de las de prioridad alta;
-100 % de historias terminadas vinculadas a un ítem del alcance y a un caso de prueba.
+100 % de historias terminadas vinculadas a un ítem del alcance y a un caso de prueba; 100 % de las reglas de
+alerta validadas por enfermería. Las historias de prioridad alta al cierre de la semana 4 son la línea base de V3.
 
 ### Catálogo preliminar de requisitos
 Hasta que exista el catálogo validado de la semana 2, el catálogo preliminar es la sección E del cuestionario
@@ -497,6 +502,8 @@ Reglas del catálogo que afectan al backlog:
 - **Prioridad alta:** mediana igual a 5 (imprescindible) en la sección E, o calificado como imprescindible por el
   dueño del producto. La clasificación se cierra al final de la semana 4; las repriorizaciones posteriores se
   anotan en el registro de sprints.
+- El catálogo tiene requisitos para los cuatro roles; los del estudiante, que no participa en el levantamiento,
+  citan la entrevista, el ítem E10 o los antecedentes.
 
 ### Artefactos que hay que mantener
 Propuesta de ubicación: carpeta `tesis/` en la raíz del repositorio del backend (no dentro de `docs/`, que está
@@ -509,7 +516,12 @@ en `.gitignore`).
 - registro de sprints y registro de avance (con fechas reales, sin retroactivos);
 - catálogo de reglas de alerta con su estado de validación;
 - catálogo de conflictos sembrados;
-- matriz de casos de prueba (versión congelada en la semana 4 y versión ejecutada en la semana 11).
+- matriz de casos de prueba (versión congelada en la semana 4 y versión ejecutada en la semana 11);
+- nota de decisiones de diseño (respaldos, firmas, conservación, minimización y consentimiento);
+- tabla de permisos sobre la bitácora, para el Panel B;
+- cruces entre V1, V2 y V3, para el Capítulo 4.
+
+`tesis/README.md` explica qué es cada artefacto y quién rellena cada columna.
 
 ---
 
@@ -527,12 +539,13 @@ en `.gitignore`).
 
 ---
 
-## 10. Estado del código frente a la tesis (14-dic-2026)
+## 10. Estado del código frente a la tesis (28-dic-2026)
 
-Foto tomada al cerrar la adaptación del código existente (rama `adaptacion-lineamientos` en los dos repositorios,
-etapas 0 a 13 del plan de adaptación, todavía sin commit), con la suite del backend en verde: 96 clases y 1410
-pruebas. La foto anterior (13-dic-2026, revisión estática de `dev`) queda sustituida. **Verifica cada punto antes
-de actuar**: el código puede haber cambiado.
+Foto de la rama `dev` de los dos repositorios, con la adaptación (etapas 0 a 13) ya fusionada; la suite del backend
+tiene, tras los planes B01 a B13, 128 clases y 2106 pruebas en verde. El 27-dic-2026 se comparó de nuevo con la tesis, ítem por ítem, y
+varias filas que decían «Cumple» se corrigieron. Lo que falta está repartido en planes ejecutables: en el backend,
+`tesis/planes/00-indice.md`; en el cliente, `docs/plans/tesis/00-indice.md`. **Verifica cada punto antes de actuar**:
+el código puede haber cambiado.
 
 ### Advertencias generales
 - El código se construyó entre julio y septiembre de 2026 con el diseño anterior, **antes** del levantamiento de
@@ -542,64 +555,67 @@ de actuar**: el código puede haber cambiado.
   cuándo, sin retroactivos. Cómo declararlo en la tesis es la decisión D-09.
 - `docs/03-roadmap.md` (backend) y los planes de `docs/` de los dos repositorios describen el diseño anterior: no
   los uses como estado del proyecto.
-- En el backend, `docs/` está en `.gitignore`: los planes no se versionan. Los artefactos de la sección 8 y la
-  evidencia de las pruebas van en la carpeta versionada `tesis/` (por ejemplo,
+- En el backend, `docs/` está en `.gitignore`: un archivo nuevo ahí no se versiona; los 16 anteriores a esa regla sí. Los planes vigentes están en
+  `tesis/planes/`. Los artefactos de la sección 8 y la
+  evidencia de las pruebas van también en la carpeta versionada `tesis/` (por ejemplo,
   `tesis/evidencias/criterios-4-y-5-bitacora.md`).
 
-### Backend (`HistoMed UCATECI`, rama `adaptacion-lineamientos`)
+### Backend (`HistoMed UCATECI`, rama `dev`)
 
 | Requisito | Estado | Qué falta o qué choca |
 |---|---|---|
-| RF-01 Historia clínica | Cumple | Enfermedades y condiciones físicas se unificaron en «condiciones preexistentes» (D-12, V17), con la aptitud para donar. Alergias y condiciones se eligen de un catálogo. |
-| RF-02 Datos críticos | Cumple en el backend | `/estudiantes/{id}/datos-criticos` devuelve el tipo de sangre, las alergias, las condiciones preexistentes y **todos** los contactos de emergencia. La búsqueda acepta el nombre completo en cualquier orden y la matrícula, sin distinguir tildes. Falta el registro de tiempos (sección 7). |
-| RF-03 Visitas | Cumple en el backend | Se guarda la «atención brindada» (obligatoria para finalizar, V16) y hay historial de visitas por estudiante. **Defecto detectado (14-dic-2026):** si se da de baja a un estudiante con visitas, la cola de visitas (`GET /visitas`) responde 500. |
-| RF-04 Administración | Cumple en el backend | Descuenta la cantidad real como una salida trazable enlazada a la administración (D-04, V15). No se administra en visitas canceladas. Hay historial de medicamentos administrados por estudiante. |
-| RF-05 Inventario | Cumple en el backend | Sin lotes ni vencimientos. El saldo es la suma de los movimientos, actualizado con una operación atómica que impide quedar en negativo. La alerta usa `≤`, es solo para almacén (`GET /insumos/alertas-existencia-minima`) y la existencia mínima es editable. La alerta se calcula al consultarla: no se guarda con estado. |
-| RF-06 Alertas | Parcial | Revisa las alergias a medicamentos con el medicamento vinculado a la alergia del estudiante y solo pide confirmación ante un conflicto real. «Penicilina» sembrada ya dispara. Falta el catálogo de reglas (principio activo, grupo terapéutico, estado de validación, D-10) y las alertas por condiciones preexistentes. |
+| RF-01 Historia clínica | Cumple en el backend | Enfermedades y condiciones físicas se unificaron en «condiciones preexistentes» (D-12, V17), con la aptitud para donar. Alergias y condiciones se eligen de un catálogo. Una alergia a un medicamento se registra aunque no exista en el inventario, y un estudiante no puede tener la misma dos veces (V19, plan B03). Cada estudiante tiene sus propios contactos de emergencia desde V18 (plan B01). |
+| RF-02 Datos críticos | Cumple en el backend | `/estudiantes/{id}/datos-criticos` devuelve el tipo de sangre, las alergias, las condiciones preexistentes y **todos** los contactos de emergencia. La búsqueda acepta el nombre completo en cualquier orden y la matrícula, sin distinguir tildes. El registro de tiempos (sección 7) lo hace el cliente. |
+| RF-03 Visitas | Cumple en el backend | Se guarda la «atención brindada» (obligatoria para finalizar, V16) y hay historial de visitas por estudiante. No se da de baja a un estudiante con visitas ni se cancela una visita con medicamentos administrados (409, plan B01). Cada visita trae la matrícula y el nombre completo, y el listado no lleva datos clínicos (plan B02). **Límite conocido:** dos acciones casi simultáneas sobre la misma visita o el mismo estudiante no se bloquean entre sí («Defectos anotados» en `tesis/planes/00-indice.md`). |
+| RF-04 Administración | Cumple en el backend | Descuenta la cantidad real como una salida trazable enlazada a la administración (D-04, V15). No se administra en visitas canceladas. Hay historial de medicamentos administrados por estudiante. Cada medicamento tiene principio activo (obligatorio al crearlo) y grupos terapéuticos; almacén clasifica los anteriores (V19, plan B03). Las reglas de alerta usan esa clasificación antes de guardar cada administración (V21, plan B05). |
+| RF-05 Inventario | Cumple en el backend | Sin lotes ni vencimientos. El saldo es la suma de los movimientos, actualizado con una operación atómica que impide quedar en negativo. La alerta usa `≤`, es solo para almacén (`GET /insumos/alertas-existencia-minima`) y la existencia mínima es editable. Cada alerta se guarda con su estado (pendiente, atendida o resuelta): la abre y la resuelve un disparador en la misma transacción que cambia el saldo o el mínimo, y almacén la atiende con `POST /insumos/alertas-existencia-minima/{alertaId}/atender` (V22, plan B06). |
+| RF-06 Alertas | Parcial | Las 13 reglas de `src/main/resources/catalogo/reglas-alerta.json` (V20, plan B04) se evalúan al registrar la visita y al administrar, para alergias y condiciones preexistentes. También alertan el medicamento vinculado a la alergia y el medicamento sin principio activo (D-13). Sin confirmar no se guarda nada (409); al administrar, el motivo es obligatorio. Cada alerta queda guardada con quién, cuándo y por qué se confirmó (V21, plan B05). Con los 30 casos sembrados se detectaron 15 de 15 conflictos, con 0 omitidas y 0 indebidas (`tesis/evidencias/criterio-3-alertas.md`): es una prueba técnica, con reglas sin validar. **Falta:** que personas escriban la fuente farmacológica de cada regla y la validen con enfermería (`tesis/ficha-validacion-reglas.md`), y que enfermería revise los casos. |
 | RF-07 Roles | Cumple | Cuatro roles, uno por usuario (V12). Administración crea, edita, cambia el rol, desactiva y reactiva usuarios; el último administrador está protegido; la cuenta de estudiante se vincula 1:1 a su registro (D-07). |
-| RF-08 Bitácora | Cumple | Registra cada lectura y escritura de una historia clínica y **todo** intento denegado (403, y 401 con un token rechazado), con usuario, rol, acción, recurso, estudiante, resultado y fecha y hora. Administración la consulta con filtros (`GET /api/v1/auditoria`). La autorización por ruta deniega antes de leer o validar el cuerpo, así que ningún intento denegado queda sin registrar. Pruebas: `MatrizPermisosIntegrationTest` y `BitacoraHistoriaClinicaIntegrationTest` (criterios 4 y 5). |
-| RF-09 Reportes | Cumple en el backend | Visitas por mes y medicamentos más administrados, con periodo y agregados en la base de datos en la zona horaria del dispensario. Solo administración. |
-| RF-10 Estudiante | No existe | El rol y el vínculo existen, pero no hay endpoints de «mi historia»: la cuenta `ESTUDIANTE` solo entra a `/api/v1/auth/**` (diferido). |
-| RNF-04 Bitácora inmutable | Cumple | Un disparador de V13 rechaza `UPDATE`, `DELETE` y `TRUNCATE`; la entidad no tiene borrado lógico ni versión. |
-| RNF-05 Contraseñas | Cumple | BCrypt, sin contraseñas en las respuestas, sin `admin/admin`: el primer administrador sale de variables de entorno (contraseña de al menos 12 caracteres). |
+| RF-08 Bitácora | Cumple en el backend | Registra cada lectura y escritura de una historia clínica y **todo** intento denegado (403, y 401 con un token rechazado), con usuario, rol, acción, recurso, estudiante, resultado y fecha y hora. Administración la consulta con filtros, también por rol y por matrícula (`GET /api/v1/auditoria`), y la descarga en un CSV de hasta 50 000 filas (`GET /api/v1/auditoria/exportacion`). La matrícula es el único dato del estudiante que ve (D-05, plan B08). La autorización por ruta deniega antes de leer o validar el cuerpo, así que ningún intento denegado queda sin registrar. Pruebas: `MatrizPermisosIntegrationTest` y `BitacoraHistoriaClinicaIntegrationTest` (criterios 4 y 5). Los listados de estudiantes y de visitas dejan una sola fila sin estudiante, pero ya no entregan datos de salud: se leen por id, con el estudiante registrado (plan B02). |
+| RF-09 Reportes | Cumple en el backend | Visitas por mes y medicamentos más administrados, con periodo y agregados en la base de datos en la zona horaria del dispensario. Solo administración. Los medicamentos se ordenan por unidades administradas, que es lo que mide el Anexo 3, y cada fila trae su unidad de medida (plan B08). |
+| RF-10 Estudiante | Cumple en el backend | En `/api/v1/mi-historia` la cuenta `ESTUDIANTE` consulta sus datos críticos y sus visitas, y agrega, edita y elimina sus propios contactos de emergencia. Ningún endpoint recibe el id del estudiante: sale de la sesión. La historia o el contacto de otro dan 403 y quedan en la bitácora (CP-05). Los cambios simultáneos de una misma historia, suyos o de enfermería, no la dejan sin contacto principal (plan B07). |
+| RNF-04 Bitácora inmutable | Cumple | Un disparador de V13 rechaza `UPDATE`, `DELETE` y `TRUNCATE`; la entidad no tiene borrado lógico ni versión. En la evaluación, la aplicación se conecta con `histomed_app`, que no es dueño de las tablas y en la bitácora solo puede leer y añadir (V23, plan B10). La tabla de usuarios y permisos para el Panel B está en `tesis/evidencias/panel-b/permisos-bitacora.md`, con la salida de una base de comprobación: hay que repetirla en el servidor definitivo. **Límite:** `postgres` y `histomed_propietario` sí podrían alterarla; sus contraseñas las custodia el sustentante. |
+| RNF-05 Contraseñas | Cumple | BCrypt, sin contraseñas en las respuestas, sin `admin/admin`: el primer administrador sale de variables de entorno (contraseña de al menos 12 caracteres). Una contraseña de más de 72 bytes, el límite de BCrypt, se rechaza con una explicación (plan B08). |
 | RNF-06 Inactividad | Cumple | Cierre por inactividad (15 min, configurable), sesión máxima de 8 h, renovación (`POST /auth/renovar`) y cierre de sesión con revocación (`POST /auth/logout`). |
 | RNF-07 Minimización | No cumple (riesgo asumido) | Se conservan seguro, médico de referencia, medicamentos habituales y signos vitales (riesgo asumido frente a B7, sección 5). |
-| RNF-11 FHIR | No existe | Falta el documento de correspondencia y las entidades de las alertas. |
+| RNF-11 FHIR | Cumple | `tesis/correspondencia-fhir.md` relaciona cada entidad con el recurso de la Tabla 1 y sus campos con elementos de FHIR R5; `tesis/modelo-entidad-relacion.md` se genera del esquema (plan B13). No hay API FHIR. El Panel B todavía no los ha revisado (ítem D7). |
 | Autorización | Cumple | Matriz de la sección 3 en `Permisos` y en todas las `@PreAuthorize`, más reglas por ruta generadas de ellas en la cadena de filtros. El carné exige una sesión de enfermería. Swagger solo con bandera. Lo que no figura se deniega. |
-| Datos sintéticos | Parcial | Datos de demostración (usuarios por rol, estudiante vinculado, inventario y catálogos) solo con `app.seed.demo=true`; el perfil `evaluacion` arranca sin ellos. Falta el generador con dos conjuntos y el restablecimiento (sección 7). |
-| Pruebas | Cumple | 96 clases y 1410 pruebas: visitas, administración, alertas de alergia, movimientos y saldo, reportes, bitácora, sesión, usuarios y reglas de acceso, con PostgreSQL real (Testcontainers). |
+| Datos sintéticos | Cumple en el backend | Datos de demostración (usuarios por rol, estudiante vinculado, inventario y catálogos) solo con `app.seed.demo=true`; el perfil `evaluacion` arranca sin ellos. En todos los perfiles se cargan el catálogo de reglas de alerta y las alergias, condiciones, grupos y principios activos que nombra. El escenario de la tesis tiene dos conjuntos disjuntos y reproducibles, `DEMO` y `EVAL` (300 estudiantes, 1000 visitas, 32 cuentas, 21 artículos y 30 casos de alerta), con sus respuestas esperadas en CSV. Se carga solo con `APP_ESCENARIO_ACTIVO=true` y una fecha base obligatoria; `scripts/evaluacion/restablecer.sh` vuelve al inicio sin borrar nada (plan B11). El 28-dic-2026 se cargó `DEMO` con el perfil `evaluacion` en una base desechable y coincidieron las respuestas esperadas. **Falta** el ensayo del sustentante en el servidor (plan B14). |
+| Pruebas | Cumple | 128 clases y 2106 pruebas: visitas, administración, alertas clínicas de alergia y de condición preexistente, movimientos, saldo y alertas de existencia mínima, reportes, bitácora, «mi historia clínica», sesión, usuarios y reglas de acceso, con PostgreSQL real (Testcontainers). |
 
 **Fuera de alcance que sigue en el backend (valor agregado, D-02):** requisiciones (la recepción no genera
-entradas de inventario), campañas de donación con correo (el envío asíncrono tiene un defecto previo que impide
-guardar las notificaciones), carné QR con sesión de enfermería, cola de estados de la visita, reacciones adversas
+entradas de inventario), campañas de donación con correo (sale solo cuando la aprobación ya está guardada y
+avisa solo a estudiantes aptos con el mismo tipo de sangre, ABO y Rh, hasta que enfermería confirme la compatibilidad entre
+tipos: plan B09), carné QR con sesión de enfermería, cola de estados de la visita, reacciones adversas
 y traslados, y seis reportes adicionales (solo administración; `seguimiento-especial` sin datos que identifiquen).
 Lotes, vencimientos, FEFO, alertas de vencimiento, trazabilidad por lote y el rol `CONSULTA` **se eliminaron**.
 
-### Cliente (`histomed-ucateci-client`, rama `adaptacion-lineamientos`)
+### Cliente (`histomed-ucateci-client`, rama `dev`)
 
 | Requisito | Estado | Qué falta o qué choca |
 |---|---|---|
-| RF-01 Historia clínica | Cumple | «Identificación» e «Historia clínica»; alergias y condiciones preexistentes del catálogo; nombre, teléfono y correo del contacto editables. |
-| RF-02 Datos críticos | Parcial | Los cuatro datos críticos van arriba, con todos los contactos; el bloque de donación va debajo y sin rojo. La búsqueda por nombre completo o matrícula está en «Inicio» y la lista de estudiantes enlaza con la historia. Falta la búsqueda desde cualquier pantalla de enfermería y el registro de tiempos. |
-| RF-03 y RF-04 Visitas y administración | No existe | `/visitas` sigue siendo un marcador «Próximamente»; no hay pantalla de administración de medicamentos (el backend ya las soporta). |
-| RF-05 Inventario | Cumple | «Artículos de inventario» con saldo y existencia mínima editable, «Entradas y salidas» por artículo y alertas de existencia mínima solo para almacén. Sin lotes. |
-| RF-06 Alertas | No existe | Sin pantalla de administración no hay aviso ni confirmación de la alerta. |
+| RF-01 Historia clínica | Cumple | «Identificación» e «Historia clínica»; alergias y condiciones preexistentes del catálogo; nombre, teléfono y correo del contacto editables. Un fallo de carga se distingue de «no hay datos» y nunca abre un formulario vacío (plan C02). Una alergia a un medicamento no necesita que esté en el inventario, y los antecedentes sin reglas de alerta se señalan (plan C04). |
+| RF-02 Datos críticos | Cumple | Los cuatro datos críticos van arriba, con todos los contactos; el bloque de donación va debajo y sin rojo. Enfermería busca por nombre completo o matrícula desde «Inicio», la lista de estudiantes y la cabecera de las demás pantallas, también solo con el teclado. El registro de tiempos está en `/cronometraje`, apagado por defecto (`VITE_CRONOMETRAJE`, plan C03). **El tiempo todavía no se ha medido con personas** (criterio 6). |
+| RF-03 y RF-04 Visitas y administración | Cumple | Registrar, atender, finalizar (con la atención brindada obligatoria), cancelar y consultar visitas; la historia muestra las visitas y los medicamentos administrados previos (plan C05). En la visita se administran medicamentos con dosis y cantidad; si no hay existencias, se explica qué hacer sin mostrar el saldo (plan C06). |
+| RF-05 Inventario | Cumple | «Artículos de inventario» con saldo y existencia mínima editable, «Entradas y salidas» por artículo y alertas de existencia mínima solo para almacén. Sin lotes. Almacén indica el principio activo de cada medicamento y clasifica los que ya existían (plan C04). Almacén atiende las alertas desde «Inicio» o «Alertas de existencia mínima», con una nota opcional; la lista se actualiza sola cada minuto y las resueltas se consultan en su pestaña (plan C09). |
+| RF-06 Alertas | Cumple en la interfaz | Al registrar la visita y al administrar, un aviso muestra todas las alertas completas. Solo sus dos botones lo cierran; al administrar se pide el motivo. Si aparece una alerta nueva antes de confirmar, se avisa y se confirma otra vez (plan C06). CP-01 se recorrió el 27-dic-2026 en un navegador (Chromium) con datos sintéticos; no se probó con lector de pantalla ni en Safari. Las reglas siguen sin validar. |
 | RF-07 Usuarios y roles | Cumple | Un rol por usuario, vínculo con el estudiante para `ESTUDIANTE`, edición, desactivación y reactivación. |
-| RF-08 Bitácora | No existe | `/auditoria` es un marcador con guard de administración (el backend ya la expone). |
-| RF-09 Reportes | No existe | `/reportes` es un marcador. «Inicio» de administración muestra visitas por carrera y tipo de sangre, que la tesis no pide. |
-| RF-10 Estudiante | Parcial | Página de aterrizaje `/mi-historia` sin bucle de redirección; el portal está diferido. |
-| Menú por rol (D3) | Cumple | Matriz única (`PERMISOS`) para rutas, menú y acciones; todas las rutas con guard; página 404. Los módulos sin pantalla aparecen con la marca «Próximamente». |
-| Errores (C3) | Cumple | Errores normalizados en español que dicen cómo corregir, también los de red y los 500. |
-| Terminología (C4) | Cumple | Glosario de la sección 12 y trato de usted en las pantallas existentes. |
+| RF-08 Bitácora | Cumple | Administración consulta la bitácora con filtros por usuario, rol, matrícula, acción, resultado, tipo de dato y fechas, ve cuántos registros hay y la exporta en CSV. Es de solo lectura (B4). Los intentos de abrir una pantalla prohibida también quedan registrados: el cliente hace una petición a ese recurso y el servidor la niega y la guarda (plan C08). |
+| RF-09 Reportes | Cumple | «Reportes mensuales» genera, por periodos de hasta 24 meses, las visitas por mes y los medicamentos más administrados con su unidad, sin datos de estudiantes. «Inicio» de administración muestra las visitas de este mes y los accesos a reportes, bitácora y usuarios (plan C07). |
+| RF-10 Estudiante | Cumple | «Mi historia clínica» muestra los datos críticos y las visitas propias, sin ningún botón para cambiarlos, y permite agregar, editar y eliminar los contactos de emergencia propios; el único contacto no se puede eliminar. Ninguna petición lleva el id del estudiante (plan C10). |
+| Menú por rol (D3) | Cumple | Matriz única (`PERMISOS`) para rutas, menú y acciones; todas las rutas con guard; página 404. Todas las entradas del menú abren una pantalla que funciona, también requisiciones y campañas (plan C11). El estudiante tiene su entrada, «Mi historia clínica». |
+| Errores (C3) | Cumple | Errores normalizados en español que dicen cómo corregir, también los de red y los 500. Un fallo de carga muestra su aviso con «Reintentar», distinto de «no hay datos» (plan C02). Si el servidor no responde en 15 s, se dice; y si se estaba guardando, se pide comprobarlo antes de repetir. Las listas se vuelven a leer solas; una visita abierta no, para no perder el texto escrito (plan C12). |
+| Despliegue en la red local (RNF-03, D-14) | Cumple en el propio servidor | `pnpm evaluacion` compila y sirve el cliente en el puerto 5173 y reenvía `/api` al backend: una sola dirección, sea `http://localhost:5173` o `http://<IP>:5173`. La limitación de http está escrita en el README (plan C12). El 28-dic-2026 se recorrió con los cuatro roles en `localhost` (Chromium). **Falta:** iniciar sesión en un navegador desde un segundo equipo, y el recorrido sin internet. |
+| Terminología (C4) | Cumple | Glosario de la sección 12 y trato de usted en las pantallas existentes, también en los textos para lectores de pantalla (plan C02). |
 | Obligatorios (C6, D6) | Cumple | Un único marcador de campo obligatorio con su leyenda. |
-| Flujo de atención (D5) | No existe | Solo búsqueda → historia; falta «Registrar visita». |
+| Flujo de atención (D5) | Cumple | Búsqueda → datos críticos → «Registrar visita» → administrar un medicamento, si corresponde → atención brindada → finalizar, con los pasos a la vista (planes C05 y C06). |
 | Inactividad (B6) | Cumple | Cookie de sesión, aviso y cierre por inactividad con el valor del servidor, renovación ante actividad y limpieza de la caché al salir. |
 | Contraseñas (B5) | Cumple | El login no permite mostrar la contraseña. |
-| Pruebas | No existe | No hay runner (Vitest, diferido). |
+| Pruebas | No aplica | Sin pruebas automáticas por decisión del sustentante (D-16; plan C01 descartado). Se comprueba con `pnpm lint`, `pnpm build` y recorridos en el navegador. |
 
-**Fuera de alcance presente en el cliente:** marcadores de requisiciones y campañas de donación, ruta del carné
-(`/carne/:token`, solo enfermería), bloque de aptitud para donar en la historia, gráficos extra en «Inicio» de
-administración, seguro, médico de referencia y medicamentos habituales.
+**Fuera de alcance presente en el cliente (valor agregado, D-15):** requisiciones (recibir una no cambia el saldo, y la pantalla lo
+dice), campañas de donación (con un aviso fijo: no son para uso real hasta que enfermería valide la compatibilidad), ruta del carné
+(`/carne/:token`, solo enfermería), bloque de aptitud para donar en la historia, seguro, médico de referencia y medicamentos habituales.
 
 **Documentación del cliente que contradice este documento:** `docs/plans/frontend/*`, `docs/cruds/*` y
 `docs/superpowers/specs/*` (diseño anterior). Quedan sustituidos (regla 2 de la sección 0);
@@ -614,29 +630,11 @@ en la historia del cliente, reportes en el backend, cierre por inactividad (B6),
 obligatorios (C3, C4, C6), y las pruebas de backend de visitas, alertas de alergia, movimientos, reportes,
 bitácora, usuarios y reglas de acceso.
 
-Pendiente, en este orden. Cada paso cita los criterios que desbloquea; no empieces el siguiente hasta que el
-anterior pase sus pruebas.
-
-1. **Corregir los defectos conocidos:** la cola de visitas falla (500) cuando un estudiante dado de baja tiene
-   visitas; el envío asíncrono de las campañas no guarda las notificaciones. (RF-03, valor agregado)
-2. **Catálogo de reglas de alerta:** principio activo y grupo terapéutico en los medicamentos; reglas para
-   alergias y condiciones preexistentes, cargadas con la referencia a su validación (D-10); evaluación al
-   registrar el medicamento; confirmación registrada. (Criterio 3, A5, C5)
-3. **Visitas y administración en el cliente**, con «atención brindada», aviso y confirmación de la alerta,
-   historial de visitas y de medicamentos por estudiante y flujo en el orden de la atención. (Criterio 1, A2, A3,
-   D1, D2, D5)
-4. **Búsqueda desde cualquier pantalla de enfermería e instrumentación de tiempos.** (Criterio 6, C1, C2)
-5. **Pantallas de reportes y de la bitácora** para administración. (A8, RF-08)
-6. **Portal del estudiante:** endpoints de «mi historia» con comprobación de propiedad y actualización de sus
-   contactos de emergencia, y sus pantallas. (RF-10, B2, B8, CP-05)
-7. **Alerta de existencia mínima con estado** (pendiente o atendida), si el catálogo de requisitos la pide.
-   (Criterio 2, A6)
-8. **Generador de datos sintéticos** con dos conjuntos y restablecimiento. (Sección 7)
-9. **Correspondencia con FHIR** documentada junto al modelo entidad-relación. (D7)
-10. **Pruebas del cliente:** runner (Vitest) para los flujos críticos; ampliar los casos de prueba de la matriz
-    a partir de `tesis/evidencias/criterios-4-y-5-bitacora.md`.
-11. **Mantener la documentación al día:** los `CLAUDE.md` de ambos repositorios describen el estado adaptado;
-    actualízalos cuando cambie el código, y no sigas lo que diga `docs/` si contradice este documento.
+Los planes del 27-dic-2026 (`tesis/planes/00-indice.md` en el backend y `docs/plans/tesis/00-indice.md` en el cliente) están
+listos para revisión, menos el B14: su guion está en `tesis/evidencias/ensayo-general.md` y falta que el sustentante lo ejecute.
+Lo que queda depende de personas («Lo que ningún agente puede hacer», en el índice del backend). No empieces un plan hasta que los que figuran como
+requisito hayan pasado sus pruebas. Al cerrar un plan, actualiza las filas de esta sección que correspondan, en las
+copias de los dos repositorios (la de la carpeta de la tesis la actualiza el sustentante), y los `CLAUDE.md` si cambia lo que describen.
 
 ---
 
@@ -648,16 +646,20 @@ Ningún agente las resuelve por su cuenta. Se registran aquí con la fecha y qui
 |---|---|---|---|
 | D-01 | Umbrales de 90 %, 5 s y 85 % | Mantenerlos | Sustentante con el asesor |
 | D-02 | Qué hacer con los módulos fuera de alcance que ya existen | **Resuelta (13-dic-2026, sustentante):** lotes y vencimientos se eliminan; requisiciones, campañas de donación y carné QR (con sesión de enfermería) se conservan como valor agregado; `CONSULTA` se reemplaza por `ESTUDIANTE` | Sustentante |
-| D-03 | Cómo se dispara la alerta «al registrar una visita» | Evaluar las reglas cada vez que se registra un medicamento, dentro o fuera de la visita | Sustentante |
+| D-03 | Cómo se dispara la alerta «al registrar una visita» | **Resuelta (27-dic-2026, sustentante):** al registrar la visita de un estudiante con alergias o condiciones que tienen reglas, el sistema muestra la alerta, que se confirma con un clic y queda guardada; al administrar se evalúa de nuevo cada medicamento, con motivo obligatorio para continuar | Sustentante |
 | D-04 | Si administrar un medicamento descuenta existencias automáticamente (hoy el backend descuenta una unidad fija) | **Resuelta (13-dic-2026, sustentante):** sí, como movimiento de salida trazable con la cantidad real, sin alterar los cinco movimientos de prueba del criterio 2 | Sustentante |
 | D-05 | Acceso de administración a las historias clínicas | **Resuelta (13-dic-2026, sustentante):** sin acceso (mínimo privilegio) | Sustentante |
 | D-06 | Minutos de inactividad antes del cierre de sesión | **Resuelta (13-dic-2026, sustentante):** 15 minutos, configurable, con renovación del token y cierre de sesión en el servidor | Sustentante |
 | D-07 | Quién registra a los estudiantes y cómo obtienen su cuenta (no hay integración con el sistema académico) | **Resuelta (13-dic-2026, sustentante):** enfermería registra los datos de identificación; administración crea la cuenta y la vincula 1:1 al registro, sin ver datos clínicos; usuario = matrícula | Sustentante |
-| D-08 | Quién mantiene los catálogos de medicamentos, alergias y condiciones | Medicamentos: almacén; alergias y condiciones: enfermería | Sustentante y catálogo de requisitos |
+| D-08 | Quién mantiene los catálogos de medicamentos, alergias y condiciones | Medicamentos (con su principio activo y su grupo terapéutico): almacén; alergias y condiciones: enfermería. Los planes usan esta propuesta; confirmar | Sustentante y catálogo de requisitos |
 | D-09 | Cómo se declara en la tesis el código construido antes del estudio | Ver sección 10 | Sustentante con el asesor |
-| D-10 | Si las reglas de alerta se pueden editar en el sistema y cómo se revalidan | Cargarlas como semilla validada; si se editan, la regla editada vuelve a «pendiente de validación» | Sustentante |
+| D-10 | Si las reglas de alerta se pueden editar en el sistema y cómo se revalidan | Cargarlas desde un archivo versionado, sin pantalla de edición. Una regla pendiente de validación también alerta; la evaluación formal se hace solo con reglas validadas. Los planes usan esta propuesta; confirmar | Sustentante |
 | D-11 | Si se muestra la rotación de existencias (índice calculado a partir de los movimientos) | No mostrarla en la versión evaluada; no está en el alcance | Sustentante |
 | D-12 | Si los «antecedentes» de la historia equivalen a las condiciones preexistentes | **Resuelta (13-dic-2026, sustentante):** sí, unificar `Enfermedad` y `CondicionFisica` como condiciones preexistentes, conservando los datos de aptitud para donar | Sustentante |
+| D-13 | Qué hace el sistema si el medicamento no tiene principio activo registrado | **Resuelta (27-dic-2026, sustentante):** genera una alerta de que no se pudo evaluar y exige confirmación con motivo; no impide la administración. En los medicamentos nuevos el principio activo es obligatorio | Sustentante |
+| D-14 | En qué equipos se hace la evaluación | **Resuelta (27-dic-2026, sustentante):** un servidor macOS con el cliente y la API en la misma dirección. La idea principal es que evalúe una sola persona en ese mismo equipo (`http://localhost:5173`); también se puede entrar por `http` y dirección IP desde otro equipo de la red local. **Limitación aceptada:** `http` no cifra lo que viaja por la red; es aceptable solo porque la red es local, los datos son sintéticos, las cuentas son de evaluación y todo se borra después. Con datos reales haría falta `https` | Sustentante |
+| D-15 | Qué se hace con las pantallas vacías de requisiciones y campañas de donación | **Resuelta (27-dic-2026, sustentante):** se construyen sus pantallas en el cliente como valor agregado, después de lo que la tesis exige | Sustentante |
+| D-16 | Si el cliente lleva pruebas automáticas | **Resuelta (27-dic-2026, sustentante):** no. No se instalan paquetes para probarlo; se comprueba con lo que ya hay (`lint`, `build` y el navegador). Además, las pruebas automáticas no formarán parte de la entrega que se presenta | Sustentante |
 
 ---
 
@@ -693,6 +695,6 @@ Definiciones clave de la tesis:
 - [ ] Si toca historias clínicas, las lecturas, las escrituras y los intentos denegados quedan en la bitácora.
 - [ ] Los textos de la interfaz usan el glosario de la sección 12 y los errores dicen cómo corregir.
 - [ ] Solo se usaron datos sintéticos.
-- [ ] Las pruebas pasan y viste la salida real.
+- [ ] Las pruebas del backend pasan y viste la salida real; en el cliente, `lint` y `build`, y el recorrido en el navegador.
 - [ ] Indicaste qué `HU`, `CP` y artefactos de la sección 8 hay que actualizar.
 - [ ] No hiciste commit sin que el usuario lo pidiera.

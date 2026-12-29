@@ -17,8 +17,8 @@ denegado desde una pantalla quede registrado igual que uno hecho contra la API.
   («denegado y registrado»), y RF-08 exige registrar todo intento denegado sobre cualquier función.
 
 > **Ejecutado el 27-dic-2026.** El código manda donde difiera de este plan: el formulario no lleva `key` y sigue la dirección con su
-> propio estado; la página anterior solo se conserva con los mismos filtros; el carné que dejó abierto otra sesión solo se
-> recupera si quien entra puede verlo; y no se descarga nada si la cuenta cambió durante la exportación. Volver con «Atrás» a una
+> propio estado; la página anterior solo se conserva con los mismos filtros; el carné que quedó abierto al terminar una sesión
+> solo lo recupera la misma cuenta, si no la cerró a mano; y no se descarga nada si la cuenta cambió durante la exportación. Volver con «Atrás» a una
 > página denegada no deja otra fila durante unos cinco minutos: para contar intentos, escriba la dirección o recargue. La verificación final se recorrió
 > en Chromium con el servidor real y datos sintéticos. **No comprobado:** lector de pantalla y Safari.
 > Tampoco se abrió el CSV en una hoja de cálculo: se comprobó su contenido (nombre, codificación con BOM y número de filas).

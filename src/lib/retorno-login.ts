@@ -5,8 +5,11 @@
  */
 const PREFIJO_CARNE = '/carne/'
 
-/** `deOtraSesion`: la dirección la dejó abierta una sesión que ya terminó; quien entra ahora no la pidió. */
-export type EstadoLogin = { desde?: string; deOtraSesion?: boolean } | null
+/**
+ * `deOtraSesion`: la dirección la dejó abierta una sesión que ya terminó; quien entra ahora quizá no la pidió.
+ * `cuenta`: el usuario de esa sesión; vacía si no se sabe o si la cerró a mano.
+ */
+export type EstadoLogin = { desde?: string; deOtraSesion?: boolean; cuenta?: string | null } | null
 
 export function rutaDeRetorno(pathname: string): string | undefined {
   return pathname.startsWith(PREFIJO_CARNE) && pathname.length > PREFIJO_CARNE.length
@@ -16,13 +19,15 @@ export function rutaDeRetorno(pathname: string): string | undefined {
 
 /**
  * Adónde ir tras entrar. Quien abrió el QR sin sesión llega siempre al carné: si su rol no lo permite, es un intento suyo
- * y queda en la bitácora (RF-08). Si el carné era de otra sesión, solo vuelve quien puede verlo: llevar a los demás
- * registraría a su nombre un acceso denegado que no intentaron.
+ * y queda en la bitácora (RF-08). Si el carné quedó abierto de una sesión anterior, solo vuelve la misma cuenta, y solo
+ * si todavía puede verlo: llevar a otra persona le mostraría datos de salud que no pidió y dejaría a su nombre una lectura
+ * o un acceso denegado que no intentó.
  */
-export function destinoTrasLogin(estado: unknown, puedeVerCarnes: boolean): string {
-  const { desde, deOtraSesion } = (estado as EstadoLogin) ?? {}
+export function destinoTrasLogin(estado: unknown, usuario: string | undefined, puedeVerCarnes: boolean): string {
+  const { desde, deOtraSesion, cuenta } = (estado as EstadoLogin) ?? {}
   if (typeof desde !== 'string' || !rutaDeRetorno(desde)) return '/'
-  return deOtraSesion && !puedeVerCarnes ? '/' : desde
+  if (!deOtraSesion) return desde
+  return cuenta && cuenta === usuario && puedeVerCarnes ? desde : '/'
 }
 
 /**

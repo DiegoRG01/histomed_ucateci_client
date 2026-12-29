@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AuthContext, type AuthUser } from './AuthContext'
 import {
+  cuentaActual,
   getToken,
   setToken,
   clearToken,
@@ -115,6 +116,8 @@ function estadoInicial(): AuthUser | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
+  // Antes que estadoInicial, que borra la cookie si el token ya venció.
+  const [ultimaCuenta, setUltimaCuenta] = useState(cuentaActual)
   const [user, setUser] = useState<AuthUser | null>(estadoInicial)
   const [huboSesion, setHuboSesion] = useState(() => user !== null || esPaginaRecuperada())
   const [inactividadMinutos, setInactividadMinutos] = useState(() =>
@@ -131,7 +134,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const nuevo = userFrom(token, perfil)
     sesionActiva.current = nuevo !== null
     setUser((actual) => (mismoUsuario(actual, nuevo) ? actual : nuevo))
-    if (nuevo) setHuboSesion(true)
+    if (nuevo) {
+      setHuboSesion(true)
+      setUltimaCuenta(nuevo.username)
+    }
     return nuevo
   }, [])
 
@@ -153,6 +159,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         guardarMotivoCierre(cierre)
         if (opciones.anunciar) anunciarCierre(cierre)
       }
+      // Quien cierra a mano ya terminó: el carné que dejó abierto no se retoma, tampoco con su cuenta.
+      if (cierre.motivo === 'manual') setUltimaCuenta(null)
       setUser(null)
     },
     [queryClient],
@@ -246,6 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isAuthenticated: !!user,
         huboSesion,
+        ultimaCuenta,
         inactividadMinutos,
         setSession,
         logout,

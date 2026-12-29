@@ -52,7 +52,7 @@ function PaginationBar({ page, totalPages, onPageChange }: PaginationBarProps) {
             disabled={page === 0}
             className={cn(
               buttonVariants({ variant: "ghost", size: "default" }),
-              "gap-1 px-2.5 sm:pl-2.5"
+              "gap-1 px-2.5 hover:bg-border sm:pl-2.5"
             )}
           >
             ← Anterior
@@ -70,9 +70,10 @@ function PaginationBar({ page, totalPages, onPageChange }: PaginationBarProps) {
                 onClick={() => onPageChange(p)}
                 className={cn(
                   buttonVariants({
-                    variant: page === p ? "outline" : "ghost",
+                    variant: page === p ? "default" : "ghost",
                     size: "icon",
-                  })
+                  }),
+                  page !== p && "hover:bg-border"
                 )}
                 aria-current={page === p ? "page" : undefined}
               >
@@ -88,7 +89,7 @@ function PaginationBar({ page, totalPages, onPageChange }: PaginationBarProps) {
             disabled={page >= totalPages - 1}
             className={cn(
               buttonVariants({ variant: "ghost", size: "default" }),
-              "gap-1 px-2.5 sm:pr-2.5"
+              "gap-1 px-2.5 hover:bg-border sm:pr-2.5"
             )}
           >
             Siguiente →

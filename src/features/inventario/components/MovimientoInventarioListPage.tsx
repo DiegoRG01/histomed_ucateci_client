@@ -43,7 +43,7 @@ const columns: Column<MovimientoInventario>[] = [
   {
     header: 'Tipo',
     cell: (row) => (
-      <Badge variant={esEntrada(row.tipo) ? 'default' : 'secondary'}>
+      <Badge variant={esEntrada(row.tipo) ? 'info' : 'neutral'}>
         {TIPO_MOVIMIENTO_LABELS[row.tipo] ?? row.tipo}
       </Badge>
     ),

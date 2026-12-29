@@ -115,7 +115,7 @@ export function UsuarioListPage() {
       header: 'Rol',
       cell: (row) =>
         row.rol ? (
-          <Badge variant="secondary">{ROL_ETIQUETAS[row.rol]}</Badge>
+          <Badge variant="info">{ROL_ETIQUETAS[row.rol]}</Badge>
         ) : (
           <Badge variant="outline" title="Edite el usuario y asígnele uno de los cuatro roles.">
             Sin rol válido
@@ -136,7 +136,7 @@ export function UsuarioListPage() {
     {
       header: 'Estado',
       cell: (row) => (
-        <Badge variant={row.habilitado ? 'default' : 'secondary'}>
+        <Badge variant={row.habilitado ? 'success' : 'neutral'}>
           {row.habilitado ? 'Activo' : 'Desactivado'}
         </Badge>
       ),
@@ -200,7 +200,7 @@ export function UsuarioListPage() {
       />
 
       {isError ? (
-        <div role="alert" className="space-y-2 rounded-md border border-destructive/30 p-4">
+        <div role="alert" className="space-y-2 rounded-md border border-destructive/30 bg-card p-4">
           <p className="text-sm text-destructive">
             {getErrorMessage(error, 'No se pudo cargar la lista de usuarios')}
           </p>

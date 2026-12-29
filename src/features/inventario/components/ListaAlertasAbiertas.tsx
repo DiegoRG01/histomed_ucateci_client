@@ -96,7 +96,7 @@ function ItemAlerta({ alerta, onAtender }: { alerta: AlertaExistenciaMinima; onA
       <div className="min-w-0 flex-1 basis-64 space-y-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
           <span className="min-w-0 break-words">{alerta.insumoNombre}</span>
-          <Badge variant={pendiente ? 'destructive' : 'outline'}>{ESTADO_ALERTA_LABELS[alerta.estado]}</Badge>
+          <Badge variant={pendiente ? 'destructive' : 'info'}>{ESTADO_ALERTA_LABELS[alerta.estado]}</Badge>
         </p>
         <p className="text-xs text-muted-foreground">
           Saldo {alerta.stockActual}

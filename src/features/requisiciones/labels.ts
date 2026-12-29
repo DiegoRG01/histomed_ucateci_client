@@ -1,3 +1,4 @@
+import type { BadgeVariant } from '@/components/ui/badge'
 import type { EstadoOrden } from './types'
 
 export const ESTADO_ORDEN_LABELS: Record<EstadoOrden, string> = {
@@ -5,6 +6,13 @@ export const ESTADO_ORDEN_LABELS: Record<EstadoOrden, string> = {
   APROBADA: 'Aprobada',
   RECHAZADA: 'Rechazada',
   RECIBIDA: 'Recibida',
+}
+
+export const ESTADO_ORDEN_VARIANTES: Record<EstadoOrden, BadgeVariant> = {
+  PENDIENTE: 'warning',
+  APROBADA: 'info',
+  RECHAZADA: 'neutral',
+  RECIBIDA: 'success',
 }
 
 /** El servidor sustituye `aprobadoPor` al recibir: la etiqueta depende del estado. */

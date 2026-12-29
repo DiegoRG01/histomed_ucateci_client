@@ -48,7 +48,7 @@ export function AppLayout() {
           )}
         </header>
         {/* «relative»: sin él, los textos solo para lector de pantalla añaden una segunda barra a la ventana. */}
-        <div ref={contenido} className="relative flex-1 overflow-auto p-6">
+        <div ref={contenido} className="relative flex-1 overflow-auto bg-page p-6">
           <Outlet />
         </div>
         {cronometrajeActivo() && <IndicadorCronometraje />}

@@ -18,7 +18,7 @@ import { useEnPantalla } from '@/hooks/use-en-pantalla'
 import { formatFechaHora } from '@/lib/fechas'
 import type { CampaniaFormValues } from '../campania-schema'
 import { useCampanias, useCrearCampania } from '../hooks/use-campanias'
-import { ESTADO_CAMPANIA_LABELS, etiquetaCampania } from '../labels'
+import { ESTADO_CAMPANIA_LABELS, ESTADO_CAMPANIA_VARIANTES, etiquetaCampania } from '../labels'
 import type { CampaniaDonacion, EstadoCampania } from '../types'
 import { AvisoUsoReal } from './AvisoUsoReal'
 import { CampaniaDetalle } from './CampaniaDetalle'
@@ -53,7 +53,10 @@ const resto: Column<CampaniaDonacion>[] = [
     // Entero en el detalle: con 500 caracteres, una fila ocuparía media pantalla.
     cell: (row) => <span className="line-clamp-2 min-w-40 break-words whitespace-normal">{row.mensaje || '—'}</span>,
   },
-  { header: 'Estado', cell: (row) => <Badge variant="outline">{etiquetaCampania(row)}</Badge> },
+  {
+    header: 'Estado',
+    cell: (row) => <Badge variant={ESTADO_CAMPANIA_VARIANTES[row.estado]}>{etiquetaCampania(row)}</Badge>,
+  },
 ]
 const COLUMNAS_ENFERMERIA = [numero, fecha, estudiante, ...resto]
 /** Sin ningún dato del estudiante (D-05). */

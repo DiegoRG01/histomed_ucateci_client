@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 
+import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { ErrorCarga } from '@/components/shared/ErrorCarga'
@@ -40,7 +41,11 @@ export function AlertasExistenciaPage() {
           <TabsTrigger value={VISTA_RESUELTAS}>Resueltas</TabsTrigger>
         </TabsList>
         <TabsContent value={VISTA_ABIERTAS}>
-          <ListaAlertasAbiertas />
+          <Card>
+            <CardContent>
+              <ListaAlertasAbiertas />
+            </CardContent>
+          </Card>
         </TabsContent>
         <TabsContent value={VISTA_RESUELTAS}>
           <AlertasResueltas />

@@ -55,7 +55,7 @@ export function TipoMedicamentoListPage() {
     {
       header: 'Estado',
       cell: (row) => (
-        <Badge variant={row.activo ? 'default' : 'secondary'}>
+        <Badge variant={row.activo ? 'success' : 'neutral'}>
           {row.activo ? 'Activo' : 'Desactivado'}
         </Badge>
       ),

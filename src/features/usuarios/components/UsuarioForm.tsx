@@ -237,7 +237,7 @@ export function UsuarioForm({
                   {...field}
                   readOnly={usernameBloqueado}
                   aria-readonly={usernameBloqueado}
-                  className={usernameBloqueado ? 'bg-muted' : undefined}
+                  className={usernameBloqueado ? 'bg-muted placeholder:text-muted-foreground' : undefined}
                   autoComplete="off"
                   placeholder={esEstudiante ? 'Matrícula del estudiante' : undefined}
                 />

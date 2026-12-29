@@ -14,7 +14,7 @@ import { isApiError } from '@/lib/api-client'
 import { formatFechaHora } from '@/lib/fechas'
 import { getErrorMessage } from '@/lib/form-errors'
 import { useDecidirRequisicion } from '../hooks/use-requisiciones'
-import { DECIDIDA_POR, ESTADO_ORDEN_LABELS } from '../labels'
+import { DECIDIDA_POR, ESTADO_ORDEN_LABELS, ESTADO_ORDEN_VARIANTES } from '../labels'
 import type { DecisionOrden, DetalleOrden, OrdenRequisicion } from '../types'
 import { MotivoRechazoForm } from './MotivoRechazoForm'
 
@@ -115,7 +115,7 @@ export function RequisicionDetalle({ orden, onCambio, onConflicto, onSinRespuest
     <div className="min-w-0 space-y-4">
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Dato etiqueta="Estado">
-          <Badge variant="outline">{ESTADO_ORDEN_LABELS[estado]}</Badge>
+          <Badge variant={ESTADO_ORDEN_VARIANTES[estado]}>{ESTADO_ORDEN_LABELS[estado]}</Badge>
         </Dato>
         <Dato etiqueta="Fecha">{formatFechaHora(orden.fechaSolicitud)}</Dato>
         <Dato etiqueta="Solicitada por">{orden.solicitadoPor}</Dato>

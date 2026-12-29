@@ -21,7 +21,7 @@ import {
   useCancelarVisita,
   useVisita,
 } from '../hooks/use-visitas'
-import { ESTADO_VISITA_LABELS, esVisitaAbierta } from '../labels'
+import { ESTADO_VISITA_LABELS, ESTADO_VISITA_VARIANTES, esVisitaAbierta } from '../labels'
 import { leerId } from '../leer-id'
 import type { PasoAtencion } from '../pasos-atencion'
 import type { EstadoVisita, Visita } from '../types'
@@ -147,7 +147,7 @@ function VisitaDetalle({ visita, errorActualizar }: VisitaDetalleProps) {
             <Dato etiqueta="Fecha">{formatFechaHora(visita.fechaHora)}</Dato>
             <Dato etiqueta="Motivo de la visita">{visita.motivoConsulta}</Dato>
             <Dato etiqueta="Estado">
-              <Badge variant={esVisitaAbierta(estado) ? 'default' : 'outline'}>
+              <Badge variant={ESTADO_VISITA_VARIANTES[estado]}>
                 {ESTADO_VISITA_LABELS[estado]}
               </Badge>
             </Dato>

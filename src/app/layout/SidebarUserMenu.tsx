@@ -33,10 +33,10 @@ export function SidebarUserMenu() {
             <SidebarMenuButton
               size="lg"
               aria-label={nombre}
-              className="gap-3 data-[state=open]:bg-sidebar-accent"
+              className="gap-3 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="size-8">
-                <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+                <AvatarFallback className="bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{initials}</AvatarFallback>
               </Avatar>
               <div
                 className={
@@ -49,7 +49,7 @@ export function SidebarUserMenu() {
                   {nombre}
                 </span>
                 {user.rol ? (
-                  <span className="max-w-full truncate text-xs text-muted-foreground">
+                  <span className="max-w-full truncate text-xs text-sidebar-foreground">
                     {ROL_ETIQUETAS[user.rol]}
                   </span>
                 ) : null}

@@ -8,6 +8,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 
 type Column<T> = {
   header: string
@@ -15,7 +16,7 @@ type Column<T> = {
 }
 
 /** En una pantalla estrecha la tabla se desplaza de lado: las acciones siguen a la vista, a la derecha. */
-const ACCIONES_FIJAS = "max-md:sticky max-md:right-0 max-md:bg-background"
+const ACCIONES_FIJAS = "max-md:sticky max-md:right-0"
 
 type DataTableProps<T> = {
   columns: Column<T>[]
@@ -93,7 +94,7 @@ function DataTable<T>({
           data.map((row, rowIndex) => (
             <TableRow key={claveDeFila(row, rowIndex)}>
               {allColumns.map((col) => (
-                <TableCell key={col.header} className={col.className}>{col.cell(row)}</TableCell>
+                <TableCell key={col.header} className={cn(col.className, col.className && "max-md:bg-card")}>{col.cell(row)}</TableCell>
               ))}
             </TableRow>
           ))

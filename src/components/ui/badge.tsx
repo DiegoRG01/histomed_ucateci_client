@@ -17,6 +17,11 @@ const badgeVariants = cva(
           "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
         outline:
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        // Estados: ámbar espera a alguien, azul está en curso, verde terminó o está activo, gris no pide nada.
+        warning: "bg-amber-100 text-amber-800",
+        info: "bg-blue-100 text-blue-800",
+        success: "bg-green-100 text-green-800",
+        neutral: "bg-slate-200 text-slate-700",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-primary underline-offset-4 [a&]:hover:underline",
       },
@@ -46,4 +51,7 @@ function Badge({
   )
 }
 
+type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>
+
 export { Badge, badgeVariants }
+export type { BadgeVariant }

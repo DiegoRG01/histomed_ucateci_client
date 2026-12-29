@@ -17,7 +17,7 @@ import { formatFechaHora } from '@/lib/fechas'
 import { getErrorMessage } from '@/lib/form-errors'
 import { cn } from '@/lib/utils'
 import { useCampania, useDecidirCampania } from '../hooks/use-campanias'
-import { etiquetaCampania } from '../labels'
+import { ESTADO_CAMPANIA_VARIANTES, etiquetaCampania } from '../labels'
 import type { CampaniaDonacion, DecisionCampania, EstadoCampania, NotificacionCampania } from '../types'
 
 const HECHO: Record<DecisionCampania['accion'], string> = {
@@ -161,7 +161,7 @@ export function CampaniaDetalle({ fila, onCambio, onConflicto, onSinRespuesta }:
     <div className="min-w-0 space-y-4">
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Dato etiqueta="Estado">
-          <Badge variant="outline">{etiquetaCampania(campania)}</Badge>
+          <Badge variant={ESTADO_CAMPANIA_VARIANTES[campania.estado]}>{etiquetaCampania(campania)}</Badge>
         </Dato>
         <Dato etiqueta="Fecha">{formatFechaHora(campania.fechaSolicitud)}</Dato>
         {gestiona && <Dato etiqueta="Estudiante">{campania.estudianteObjetivoNombre}</Dato>}

@@ -67,12 +67,22 @@ Paleta de colores del proyecto, expuesta como tokens Tailwind (`@theme` en `src/
 | Primary | `--color-primary` | `#0057A8` |
 | Secondary | `--color-secondary` | `#C9A227` |
 | Background | `--color-background` | `#FFFFFF` |
+| Page (fondo de las páginas con sesión) | `--color-page` | `#F1F5F9` |
 | Foreground | `--color-foreground` | `#0F172A` |
-| Muted | `--color-muted` | `#F8FAFC` |
-| Border | `--color-border` | `#E5E7EB` |
+| Muted | `--color-muted` | `#EEF3F8` |
+| Muted foreground (texto secundario) | `--color-muted-foreground` | `#475569` |
+| Accent (cabecera de tablas, opción marcada) | `--color-accent` | `#E8F1FA` |
+| Border | `--color-border` | `#DBE3EC` |
+| Input (borde de campos y botones) | `--color-input` | `#C3CFDC` |
+| Sidebar (menú lateral) | `--color-sidebar` | `#0B3A6B` |
 | Success | `--color-success` | `#16A34A` |
 | Warning | `--color-warning` | `#F59E0B` |
 | Destructive | `--color-destructive` | `#DC2626` |
+
+- `text-success` y `text-destructive` usan un tono más oscuro (`--text-color-success`, `--text-color-destructive`): los de la tabla son para rellenos y bordes, y como texto no llegan a 4,5:1 sobre todos los fondos.
+- Dentro del menú lateral use solo los tokens `sidebar-*`: los demás no se leen sobre el azul oscuro.
+- Los estados usan las variantes de `Badge`: `warning` espera a alguien, `info` está en curso, `success` terminó o está activo y `neutral` no pide nada. El rojo se reserva para alergias, alertas y accesos denegados. El rol de un usuario y el tipo de un movimiento también usan `info`, pero son categorías, no estados. En visitas, requisiciones y donaciones la correspondencia está en `labels.ts` (`…_VARIANTES`); en los demás módulos, en el propio componente. El estado siempre se escribe: el color no lo sustituye.
+- En `Table` no aumente el relleno horizontal (`px-2`): a 1280 px las tablas anchas cortarían la columna «Acciones».
 
 ## Reglas de colaboración
 

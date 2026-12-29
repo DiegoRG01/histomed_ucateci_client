@@ -16,7 +16,7 @@ import { leerId } from '@/features/visitas/leer-id'
 import { useEnPantalla } from '@/hooks/use-en-pantalla'
 import { formatFechaHora } from '@/lib/fechas'
 import { useCrearRequisicion, useRequisiciones } from '../hooks/use-requisiciones'
-import { ESTADO_ORDEN_LABELS } from '../labels'
+import { ESTADO_ORDEN_LABELS, ESTADO_ORDEN_VARIANTES } from '../labels'
 import type { RequisicionFormValues } from '../requisicion-schema'
 import type { EstadoOrden, OrdenRequisicion } from '../types'
 import { RequisicionDetalle } from './RequisicionDetalle'
@@ -51,7 +51,10 @@ const columns: Column<OrdenRequisicion>[] = [
       </ul>
     ),
   },
-  { header: 'Estado', cell: (row) => <Badge variant="outline">{ESTADO_ORDEN_LABELS[row.estado]}</Badge> },
+  {
+    header: 'Estado',
+    cell: (row) => <Badge variant={ESTADO_ORDEN_VARIANTES[row.estado]}>{ESTADO_ORDEN_LABELS[row.estado]}</Badge>,
+  },
 ]
 
 /**

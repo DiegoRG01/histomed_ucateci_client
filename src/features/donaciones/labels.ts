@@ -1,3 +1,4 @@
+import type { BadgeVariant } from '@/components/ui/badge'
 import type { CampaniaDonacion, EstadoCampania } from './types'
 
 export const ESTADO_CAMPANIA_LABELS: Record<EstadoCampania, string> = {
@@ -5,6 +6,13 @@ export const ESTADO_CAMPANIA_LABELS: Record<EstadoCampania, string> = {
   ABIERTA: 'Abierta',
   CERRADA: 'Cerrada',
   CANCELADA: 'Cancelada',
+}
+
+export const ESTADO_CAMPANIA_VARIANTES: Record<EstadoCampania, BadgeVariant> = {
+  SOLICITADA: 'warning',
+  ABIERTA: 'info',
+  CERRADA: 'success',
+  CANCELADA: 'neutral',
 }
 
 /** El servidor guarda un rechazo como CANCELADA con motivo: se muestra lo que de verdad pasó. */

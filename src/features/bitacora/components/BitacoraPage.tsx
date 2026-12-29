@@ -21,7 +21,7 @@ const MAXIMO_EXPORTACION = 50_000
 
 function varianteResultado(resultado: string) {
   if (resultado === 'DENEGADO') return 'destructive'
-  return resultado === 'PERMITIDO' ? 'secondary' : 'outline'
+  return resultado === 'PERMITIDO' ? 'neutral' : 'outline'
 }
 
 const columns: Column<RegistroAuditoria>[] = [

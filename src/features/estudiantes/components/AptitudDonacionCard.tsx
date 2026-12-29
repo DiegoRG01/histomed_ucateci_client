@@ -36,7 +36,7 @@ export function AptitudDonacionCard({ estudianteId }: { estudianteId: number }) 
         ) : (
           <div className="space-y-3">
             {data.apto ? (
-              <Badge variant="outline" className="border-success text-success">
+              <Badge variant="success">
                 Apto para donar
               </Badge>
             ) : (

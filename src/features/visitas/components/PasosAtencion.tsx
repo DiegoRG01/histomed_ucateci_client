@@ -23,7 +23,7 @@ export function PasosAtencion({ pasoActual }: { pasoActual: PasoAtencion }) {
             <span
               aria-hidden="true"
               className={cn(
-                'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium',
+                'flex size-6 shrink-0 items-center justify-center rounded-full border border-current text-xs font-medium',
                 hecho && 'border-success text-success',
                 esActual && 'border-primary bg-primary text-primary-foreground',
               )}

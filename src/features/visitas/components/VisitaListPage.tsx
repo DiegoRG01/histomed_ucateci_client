@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { PaginationBar } from '@/components/shared/Pagination'
 import { formatFechaHora } from '@/lib/fechas'
 import { useVisitas } from '../hooks/use-visitas'
-import { ESTADO_VISITA_LABELS, esVisitaAbierta } from '../labels'
+import { ESTADO_VISITA_LABELS, ESTADO_VISITA_VARIANTES } from '../labels'
 import { leerId } from '../leer-id'
 import type { FiltroEstadoVisita, VisitaResumen } from '../types'
 
@@ -47,7 +47,7 @@ const columns: Column<VisitaResumen>[] = [
   {
     header: 'Estado',
     cell: (row) => (
-      <Badge variant={esVisitaAbierta(row.estadoVisita) ? 'default' : 'outline'}>
+      <Badge variant={ESTADO_VISITA_VARIANTES[row.estadoVisita]}>
         {ESTADO_VISITA_LABELS[row.estadoVisita]}
       </Badge>
     ),

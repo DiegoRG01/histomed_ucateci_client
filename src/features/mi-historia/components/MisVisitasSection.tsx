@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { PaginationBar } from '@/components/shared/Pagination'
-import { ESTADO_VISITA_LABELS } from '@/features/visitas/labels'
+import { ESTADO_VISITA_LABELS, ESTADO_VISITA_VARIANTES } from '@/features/visitas/labels'
 import { formatFechaHora } from '@/lib/fechas'
 import { useMisVisitas } from '../hooks/use-mi-historia'
 import type { VisitaPropia } from '../types'
@@ -22,7 +22,9 @@ const columns: Column<VisitaPropia>[] = [
   { header: 'Atención brindada', cell: (row) => <Texto>{row.atencionBrindada}</Texto> },
   {
     header: 'Estado',
-    cell: (row) => <Badge variant="outline">{ESTADO_VISITA_LABELS[row.estadoVisita]}</Badge>,
+    cell: (row) => (
+      <Badge variant={ESTADO_VISITA_VARIANTES[row.estadoVisita]}>{ESTADO_VISITA_LABELS[row.estadoVisita]}</Badge>
+    ),
   },
 ]
 

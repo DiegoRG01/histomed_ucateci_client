@@ -10,7 +10,7 @@ import { PaginationBar } from '@/components/shared/Pagination'
 import { formatFechaHora } from '@/lib/fechas'
 import { textoListaVacia } from '@/lib/lista-vacia'
 import { useHistorialVisitas } from '../hooks/use-historial-estudiante'
-import { ESTADO_VISITA_LABELS, esVisitaAbierta } from '../labels'
+import { ESTADO_VISITA_LABELS, ESTADO_VISITA_VARIANTES } from '../labels'
 import type { Visita } from '../types'
 
 /** Dos líneas como máximo: el texto completo está en la visita. */
@@ -29,7 +29,7 @@ const columns: Column<Visita>[] = [
   {
     header: 'Estado',
     cell: (row) => (
-      <Badge variant={esVisitaAbierta(row.estadoVisita) ? 'default' : 'outline'}>
+      <Badge variant={ESTADO_VISITA_VARIANTES[row.estadoVisita]}>
         {ESTADO_VISITA_LABELS[row.estadoVisita]}
       </Badge>
     ),

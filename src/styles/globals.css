@@ -12,14 +12,18 @@
   --color-secondary: #c9a227;
   --color-secondary-foreground: #1f2937;
 
+  /* Fondo de las páginas con sesión: las tarjetas y las tablas, blancas, se distinguen de él. */
+  --color-page: #f1f5f9;
   --color-background: #ffffff;
   --color-foreground: #0f172a;
 
-  --color-muted: #f8fafc;
-  --color-muted-foreground: #64748b;
+  --color-muted: #eef3f8;
+  --color-muted-foreground: #475569;
 
-  --color-border: #e5e7eb;
-  --color-input: #e5e7eb;
+  --color-border: #dbe3ec;
+  --color-input: #c3cfdc;
+  /* Más claro que el texto secundario: un ejemplo no debe parecer un dato ya escrito. */
+  --color-placeholder: #64748b;
   --color-ring: #0057a8;
 
   --color-card: #ffffff;
@@ -28,8 +32,8 @@
   --color-popover: #ffffff;
   --color-popover-foreground: #0f172a;
 
-  --color-accent: #f8fafc;
-  --color-accent-foreground: #0f172a;
+  --color-accent: #e8f1fa;
+  --color-accent-foreground: #00447f;
 
   --color-success: #16a34a;
   --color-warning: #f59e0b;
@@ -37,14 +41,19 @@
   --color-destructive: #dc2626;
   --color-destructive-foreground: #ffffff;
 
-  --color-sidebar: #ffffff;
-  --color-sidebar-foreground: #0f172a;
-  --color-sidebar-primary: #0057a8;
-  --color-sidebar-primary-foreground: #ffffff;
-  --color-sidebar-accent: #eef4fb;
-  --color-sidebar-accent-foreground: #0057a8;
-  --color-sidebar-border: #e5e7eb;
-  --color-sidebar-ring: #0057a8;
+  /* Solo para `text-success` y `text-destructive`: como texto, los tonos de relleno no llegan a 4,5:1 sobre el fondo de
+     la página ni sobre el rosado de las alergias. */
+  --text-color-success: #166534;
+  --text-color-destructive: #b91c1c;
+
+  --color-sidebar: #0b3a6b;
+  --color-sidebar-foreground: #dbe8f6;
+  --color-sidebar-primary: #c9a227;
+  --color-sidebar-primary-foreground: #1f2937;
+  --color-sidebar-accent: #1b4f86;
+  --color-sidebar-accent-foreground: #ffffff;
+  --color-sidebar-border: #1b4f86;
+  --color-sidebar-ring: #ffffff;
 
   --radius: 0.5rem;
 
@@ -69,6 +78,16 @@
 
   to {
     height: 0;
+  }
+}
+
+@layer base {
+  /* Tailwind 4 pinta con el color del texto todo borde que no diga el suyo. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: var(--color-border);
   }
 }
 

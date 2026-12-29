@@ -76,10 +76,13 @@ const ACCESOS: Acceso[] = [
   },
 ]
 
-/** Accesos del «Inicio» a los módulos del rol (§3, D3). Requisiciones y campañas no van aquí (plan C11). */
+/**
+ * Accesos del «Inicio» a los módulos de los roles de la cuenta (§3, D3). Requisiciones, campañas y «Mi historia clínica»
+ * no van aquí: están en el menú.
+ */
 export function AccesosRapidos() {
   const { user } = useAuth()
-  const accesos = ACCESOS.filter((acceso) => puede(user?.rol, acceso.permiso))
+  const accesos = ACCESOS.filter((acceso) => puede(user?.roles, acceso.permiso))
   if (accesos.length === 0) return null
 
   return (

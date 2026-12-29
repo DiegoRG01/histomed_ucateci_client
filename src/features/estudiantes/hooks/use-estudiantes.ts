@@ -13,4 +13,9 @@ export const useEstudiantes = createCrudHooks<
   CreateEstudianteRequest,
   CreateEstudianteRequest,
   PageResponse<EstudianteResumenResponse>
->('estudiantes', estudiantesCrudApi, { politicaLectura: POLITICA_LECTURA_CLINICA })
+>('estudiantes', estudiantesCrudApi, {
+  // La baja cambia la cuenta del estudiante y el alta añade uno que se puede vincular. Lo ve quien es además de
+  // administración: con la lista anterior, guardar su cuenta volvería a enviar un rol que ya no tiene.
+  invalidarTambien: [['usuarios']],
+  politicaLectura: POLITICA_LECTURA_CLINICA,
+})

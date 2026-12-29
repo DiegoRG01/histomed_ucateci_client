@@ -34,16 +34,16 @@ function isLeafItem(item: NavItem): item is NavLeafItem {
   return !item.children && item.path != null && item.permiso != null
 }
 
-function getVisibleSections(rol: Role | null): VisibleSection[] {
+function getVisibleSections(roles: readonly Role[]): VisibleSection[] {
   return navSections
     .map((section) => ({
       ...section,
       items: section.items.flatMap((item): (NavLeafItem | NavParentItem)[] => {
         if (item.children) {
-          const children = item.children.filter((child) => puede(rol, child.permiso))
+          const children = item.children.filter((child) => puede(roles, child.permiso))
           return children.length > 0 ? [{ ...item, children }] : []
         }
-        return isLeafItem(item) && puede(rol, item.permiso)
+        return isLeafItem(item) && puede(roles, item.permiso)
           ? [item]
           : []
       }),
@@ -139,7 +139,7 @@ export function NavMain() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const { isMobile, setOpenMobile } = useSidebar()
-  const sections = getVisibleSections(user?.rol ?? null)
+  const sections = getVisibleSections(user?.roles ?? [])
 
   const handleNavigate = () => {
     if (isMobile) setOpenMobile(false)

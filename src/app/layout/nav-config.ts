@@ -17,8 +17,8 @@ import type { Permiso } from '@/app/permissions'
 import { cronometrajeActivo } from '@/lib/cronometraje'
 
 /**
- * Menú por rol (D3). Cada entrada declara el permiso de PERMISOS que la habilita; NavMain
- * filtra con puede().
+ * Menú por rol (D3). Cada entrada declara el permiso de PERMISOS que la habilita y NavMain filtra con puede(). Es una
+ * sola lista: una cuenta con varios roles ve las entradas de todos, sin repetir.
  */
 export type NavChildItem = {
   label: string
@@ -41,10 +41,6 @@ export type NavSection = {
 }
 
 export const navSections: NavSection[] = [
-  {
-    label: 'Mi historia',
-    items: [{ label: 'Mi historia clínica', path: '/mi-historia', icon: FileHeart, permiso: 'miHistoria' }],
-  },
   {
     label: 'Principal',
     items: [{ label: 'Inicio', path: '/inicio', icon: House, permiso: 'inicio' }],
@@ -102,5 +98,10 @@ export const navSections: NavSection[] = [
       { label: 'Usuarios', path: '/usuarios', icon: Users, permiso: 'usuarios' },
       { label: 'Bitácora de auditoría', path: '/auditoria', icon: Shield, permiso: 'bitacora' },
     ],
+  },
+  // Al final: la cuenta que además es del personal empieza en «Inicio». Para la que solo es de estudiante es la única.
+  {
+    label: 'Mi historia',
+    items: [{ label: 'Mi historia clínica', path: '/mi-historia', icon: FileHeart, permiso: 'miHistoria' }],
   },
 ]

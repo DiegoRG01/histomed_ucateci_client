@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { ErrorCarga } from '@/components/shared/ErrorCarga'
+import { useAuth } from '@/features/auth/hooks/useAuth'
 import { usePermiso } from '@/features/auth/hooks/usePermiso'
 import { etiquetaTipoSangre } from '@/features/estudiantes/labels'
 import { MotivoRechazoForm } from '@/features/requisiciones/components/MotivoRechazoForm'
@@ -94,10 +95,12 @@ type CampaniaDetalleProps = {
 }
 
 /**
- * Detalle de una campaña de donación, con lo que su rol puede hacer. Administración no ve ningún dato del estudiante
- * (D-05), ni aunque el servidor lo enviara: aquí solo se leen con `donacionesGestionar`.
+ * Detalle de una campaña de donación, con lo que permiten los roles de la cuenta. Sin el de enfermería no se ve ningún
+ * dato del estudiante (D-05), ni aunque el servidor lo enviara: aquí solo se leen con `donacionesGestionar`. Con los de
+ * enfermería y administración a la vez, nadie decide sobre la campaña que solicitó.
  */
 export function CampaniaDetalle({ fila, onCambio, onConflicto, onSinRespuesta }: CampaniaDetalleProps) {
+  const { user } = useAuth()
   const gestiona = usePermiso('donacionesGestionar')
   const aprueba = usePermiso('donacionesAprobar')
   const enPantalla = useEnPantalla()
@@ -112,11 +115,18 @@ export function CampaniaDetalle({ fila, onCambio, onConflicto, onSinRespuesta }:
       ? { ...fila, grupoSanguineo: leida.grupoSanguineo, notificaciones: leida.notificaciones }
       : (leida ?? fila)
   const { estado } = campania
+  // El servidor responde 409 a quien aprueba su propia campaña: no se le ofrece.
+  const esPropia = user?.username === campania.solicitadaPor
+  const porRevisar = aprueba && estado === 'SOLICITADA'
+  const puedeDecidir = porRevisar && !esPropia
+  const puedeCancelar = gestiona && (estado === 'SOLICITADA' || estado === 'ABIERTA')
 
   async function guardar(decision: DecisionCampania) {
     const nueva = await decidir.mutateAsync(decision)
     toast.success(`Campaña N.º ${nueva.id} ${HECHO[decision.accion]}`)
-    onCambio(nueva)
+    // Aprobar y rechazar responden sin el nombre del estudiante: se conserva el de la fila.
+    const { estado, fechaAprobacion, aprobadaPor, motivoRechazo } = nueva
+    onCambio({ ...fila, estado, fechaAprobacion, aprobadaPor, motivoRechazo })
   }
 
   function avisar(error: unknown, accion: DecisionCampania['accion']) {
@@ -126,7 +136,7 @@ export function CampaniaDetalle({ fila, onCambio, onConflicto, onSinRespuesta }:
         // Dos frases no se alcanzan a leer en el tiempo normal.
         { duration: 15_000 },
       )
-      // A enfermería se lo dice el propio detalle, que se vuelve a leer.
+      // Con el rol de enfermería lo dice el propio detalle, que se vuelve a leer.
       if (!gestiona) onSinRespuesta()
       return
     }
@@ -212,63 +222,73 @@ export function CampaniaDetalle({ fila, onCambio, onConflicto, onSinRespuesta }:
         />
       )}
 
-      {gestiona && (estado === 'SOLICITADA' || estado === 'ABIERTA') && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <ConfirmDeleteDialog
-            trigger={
-              <Button variant="outline" disabled={decidir.isPending}>
-                {guardando('cancelar') ? 'Guardando…' : 'Cancelar campaña'}
-              </Button>
-            }
-            title={`Cancelar la campaña N.º ${fila.id}`}
-            description="No se puede deshacer."
-            onConfirm={() => void confirmar('cancelar')}
-            isPending={decidir.isPending}
-            cancelLabel="Volver"
-            confirmLabel="Cancelar campaña"
-            pendingLabel="Guardando…"
-          />
-          {estado === 'ABIERTA' && (
-            <ConfirmDeleteDialog
-              trigger={
-                <Button disabled={decidir.isPending}>{guardando('cerrar') ? 'Guardando…' : 'Cerrar campaña'}</Button>
-              }
-              title={`Cerrar la campaña N.º ${fila.id}`}
-              description="Deja de buscar donantes. No se puede reabrir."
-              onConfirm={() => void confirmar('cerrar')}
-              isPending={decidir.isPending}
-              cancelLabel="Volver"
-              confirmLabel="Cerrar campaña"
-              pendingLabel="Guardando…"
-              confirmVariant="default"
-            />
-          )}
-        </div>
+      {porRevisar && esPropia && (
+        <p className="text-sm text-muted-foreground">
+          Usted solicitó esta campaña. Debe revisarla otra persona de administración.
+        </p>
       )}
 
-      {aprueba && estado === 'SOLICITADA' && rechazando && (
+      {puedeDecidir && rechazando ? (
         <MotivoRechazoForm
           etiquetaEnviar="Rechazar la campaña"
           onSubmit={rechazar}
           onCancel={() => setRechazando(false)}
         />
-      )}
-      {aprueba && estado === 'SOLICITADA' && !rechazando && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={() => setRechazando(true)} disabled={decidir.isPending}>
-            Rechazar
-          </Button>
-          <ConfirmDeleteDialog
-            trigger={<Button disabled={decidir.isPending}>{guardando('aprobar') ? 'Guardando…' : 'Aprobar'}</Button>}
-            title={`Aprobar la campaña N.º ${fila.id}`}
-            description="Se enviará un correo a los donantes aptos y no se puede deshacer. Hágalo solo con datos sintéticos: enfermería todavía no ha validado la compatibilidad."
-            onConfirm={() => void confirmar('aprobar')}
-            isPending={decidir.isPending}
-            confirmLabel="Aprobar"
-            pendingLabel="Guardando…"
-            confirmVariant="default"
-          />
-        </div>
+      ) : (
+        (puedeCancelar || puedeDecidir) && (
+          <div className="flex flex-wrap justify-end gap-2">
+            {puedeCancelar && (
+              <ConfirmDeleteDialog
+                trigger={
+                  <Button variant="outline" disabled={decidir.isPending}>
+                    {guardando('cancelar') ? 'Guardando…' : 'Cancelar campaña'}
+                  </Button>
+                }
+                title={`Cancelar la campaña N.º ${fila.id}`}
+                description="No se puede deshacer."
+                onConfirm={() => void confirmar('cancelar')}
+                isPending={decidir.isPending}
+                cancelLabel="Volver"
+                confirmLabel="Cancelar campaña"
+                pendingLabel="Guardando…"
+              />
+            )}
+            {puedeCancelar && estado === 'ABIERTA' && (
+              <ConfirmDeleteDialog
+                trigger={
+                  <Button disabled={decidir.isPending}>{guardando('cerrar') ? 'Guardando…' : 'Cerrar campaña'}</Button>
+                }
+                title={`Cerrar la campaña N.º ${fila.id}`}
+                description="Deja de buscar donantes. No se puede reabrir."
+                onConfirm={() => void confirmar('cerrar')}
+                isPending={decidir.isPending}
+                cancelLabel="Volver"
+                confirmLabel="Cerrar campaña"
+                pendingLabel="Guardando…"
+                confirmVariant="default"
+              />
+            )}
+            {puedeDecidir && (
+              <>
+                <Button variant="outline" onClick={() => setRechazando(true)} disabled={decidir.isPending}>
+                  Rechazar
+                </Button>
+                <ConfirmDeleteDialog
+                  trigger={
+                    <Button disabled={decidir.isPending}>{guardando('aprobar') ? 'Guardando…' : 'Aprobar'}</Button>
+                  }
+                  title={`Aprobar la campaña N.º ${fila.id}`}
+                  description="Se enviará un correo a los donantes aptos y no se puede deshacer. Hágalo solo con datos sintéticos: enfermería todavía no ha validado la compatibilidad."
+                  onConfirm={() => void confirmar('aprobar')}
+                  isPending={decidir.isPending}
+                  confirmLabel="Aprobar"
+                  pendingLabel="Guardando…"
+                  confirmVariant="default"
+                />
+              </>
+            )}
+          </div>
+        )
       )}
     </div>
   )

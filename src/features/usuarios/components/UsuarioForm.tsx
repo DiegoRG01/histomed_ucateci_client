@@ -13,11 +13,10 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
 import { getErrorMessage } from '@/lib/form-errors'
 import { isApiError } from '@/lib/api-client'
-import { ROLES, ROL_ETIQUETAS } from '@/types/role'
+import type { Role } from '@/types/role'
 import {
   PASSWORD_MIN,
   crearUsuarioSchema,
@@ -26,6 +25,7 @@ import {
 } from '../usuario-schemas'
 import type { Usuario } from '../types'
 import { EstudianteVinculableSelect, type EstudianteSeleccionado } from './EstudianteVinculableSelect'
+import { RolesField } from './RolesField'
 
 export type UsuarioFormMode = 'crear' | 'editar'
 
@@ -33,7 +33,7 @@ type UsuarioFormProps = {
   mode: UsuarioFormMode
   /** Usuario que se edita (modo editar). */
   usuario?: Usuario | null
-  /** La cuenta que se edita es la de quien inició sesión: no puede cambiar su propio rol. */
+  /** La cuenta que se edita es la de quien inició sesión: no puede cambiar sus roles ni su estudiante. */
   esCuentaPropia?: boolean
   /** Guarda los datos; si el servidor rechaza, debe lanzar el error para mostrarlo en el formulario. */
   onSubmit: (values: UsuarioFormValues) => Promise<void>
@@ -45,7 +45,7 @@ const CAMPOS: ReadonlyArray<Path<UsuarioFormValues>> = [
   'password',
   'nombreCompleto',
   'email',
-  'rol',
+  'roles',
   'estudianteId',
 ]
 
@@ -59,7 +59,7 @@ function valoresIniciales(usuario: Usuario | null | undefined): UsuarioFormValue
     password: '',
     nombreCompleto: usuario?.nombreCompleto ?? '',
     email: usuario?.email ?? '',
-    rol: usuario?.rol ?? '',
+    roles: usuario?.roles ?? [],
     estudianteId: usuario?.estudianteId ?? null,
   }
 }
@@ -68,15 +68,16 @@ function estudianteInicial(usuario: Usuario | null | undefined): EstudianteSelec
   if (!usuario?.estudianteId) return null
   return {
     id: usuario.estudianteId,
-    matricula: usuario.estudianteMatricula ?? usuario.username,
-    nombreCompleto: usuario.estudianteNombre ?? usuario.nombreCompleto,
+    // Los datos de la cuenta no sirven de respaldo: en una del personal pueden no ser los del estudiante.
+    matricula: usuario.estudianteMatricula ?? '—',
+    nombreCompleto: usuario.estudianteNombre,
   }
 }
 
 /**
- * Alta y edición de usuarios (RF-07, D-07). Un solo rol; la cuenta ESTUDIANTE se vincula a su
- * registro y su nombre de usuario es la matrícula. Campos obligatorios marcados (RNF-10) y mensajes
- * que dicen cómo corregir (RNF-08). La contraseña nunca se muestra (B5).
+ * Alta y edición de usuarios (RF-07, D-07, D-17). Uno o varios roles; con el de estudiante, la cuenta se vincula a su
+ * registro y, al crearla, su nombre de usuario es la matrícula. Campos obligatorios marcados (RNF-10) y mensajes que
+ * dicen cómo corregir (RNF-08). La contraseña nunca se muestra (B5).
  */
 export function UsuarioForm({
   mode,
@@ -94,28 +95,42 @@ export function UsuarioForm({
     estudianteInicial(usuario),
   )
 
-  const rol = useWatch({ control: form.control, name: 'rol' })
-  const esEstudiante = rol === 'ESTUDIANTE'
+  const roles = useWatch({ control: form.control, name: 'roles' })
+  const esEstudiante = roles.includes('ESTUDIANTE')
   const usernameBloqueado = esEdicion || esEstudiante
   const errorGeneral = form.formState.errors.root?.servidor?.message
 
-  /** Al soltar al estudiante, el nombre que se copió de él no puede quedar en la cuenta de otra persona. */
+  /** Solo al crear: si se suelta al estudiante, el nombre que se copió de él no puede quedar en la cuenta de otro. */
   function borrarNombreCopiado() {
-    if (estudiante && form.getValues('nombreCompleto').trim() === estudiante.nombreCompleto.trim()) {
+    const copiado = estudiante?.nombreCompleto?.trim()
+    if (copiado && form.getValues('nombreCompleto').trim() === copiado) {
       form.setValue('nombreCompleto', '', { shouldDirty: true })
     }
   }
 
-  function cambiarRol(nuevo: string) {
+  function cambiarRoles(nuevos: Role[]) {
     const validar = form.formState.isSubmitted
-    form.setValue('rol', nuevo, { shouldDirty: true, shouldValidate: validar })
-    if (nuevo !== 'ESTUDIANTE' && estudiante) {
-      // Solo las cuentas ESTUDIANTE llevan vínculo (D-07).
+    const era = form.getValues('roles').includes('ESTUDIANTE')
+    const es = nuevos.includes('ESTUDIANTE')
+    form.setValue('roles', nuevos, { shouldDirty: true, shouldValidate: validar })
+    // Marcar o desmarcar otro rol no toca el vínculo.
+    if (era && !es) {
+      // Solo las cuentas con el rol de estudiante llevan vínculo (D-07).
       setEstudiante(null)
       form.setValue('estudianteId', null, { shouldDirty: true })
       if (!esEdicion) {
         form.setValue('username', '', { shouldDirty: true })
         borrarNombreCopiado()
+      }
+    } else if (!era && es) {
+      if (esEdicion) {
+        // La búsqueda no devuelve al estudiante que ya tiene esta cuenta: al desmarcar sin querer, se perdería.
+        const anterior = estudianteInicial(usuario)
+        setEstudiante(anterior)
+        form.setValue('estudianteId', anterior?.id ?? null, { shouldDirty: true })
+      } else {
+        // Lo sustituye la matrícula (D-07): si no, quedaría a la vista, bloqueado, un nombre que no se va a usar.
+        form.setValue('username', '', { shouldDirty: true })
       }
     }
     if (validar) void form.trigger(['username', 'estudianteId'])
@@ -123,25 +138,19 @@ export function UsuarioForm({
 
   function cambiarEstudiante(seleccion: EstudianteSeleccionado | null) {
     const validar = form.formState.isSubmitted
-    borrarNombreCopiado()
     setEstudiante(seleccion)
-    form.setValue('estudianteId', seleccion?.id ?? null, {
-      shouldDirty: true,
-      shouldValidate: validar,
-    })
+    form.setValue('estudianteId', seleccion?.id ?? null, { shouldDirty: true, shouldValidate: validar })
+    // Al editar, el nombre de usuario y el nombre completo son de la cuenta: no dependen del estudiante elegido.
+    if (esEdicion) return
+    borrarNombreCopiado()
     if (!seleccion) {
-      if (!esEdicion) form.setValue('username', '', { shouldDirty: true })
+      form.setValue('username', '', { shouldDirty: true })
       return
     }
-    if (!esEdicion) {
-      // D-07: el nombre de usuario del estudiante es su matrícula (el backend también lo exige).
-      form.setValue('username', seleccion.matricula, { shouldDirty: true, shouldValidate: validar })
-    }
-    if (!form.getValues('nombreCompleto').trim()) {
-      form.setValue('nombreCompleto', seleccion.nombreCompleto, {
-        shouldDirty: true,
-        shouldValidate: validar,
-      })
+    // D-07: el nombre de usuario del estudiante es su matrícula (el backend también lo exige).
+    form.setValue('username', seleccion.matricula, { shouldDirty: true, shouldValidate: validar })
+    if (seleccion.nombreCompleto && !form.getValues('nombreCompleto').trim()) {
+      form.setValue('nombreCompleto', seleccion.nombreCompleto, { shouldDirty: true, shouldValidate: validar })
     }
   }
 
@@ -173,32 +182,16 @@ export function UsuarioForm({
 
         <FormField
           control={form.control}
-          name="rol"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel required>Rol</FormLabel>
-              <Select value={field.value} onValueChange={cambiarRol} disabled={esCuentaPropia}>
-                <FormControl>
-                  <SelectTrigger className="w-full" onBlur={field.onBlur}>
-                    <SelectValue placeholder="Seleccione el rol" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {ROLES.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {ROL_ETIQUETAS[r]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {esCuentaPropia ? (
-                <FormDescription>
-                  No puede cambiar su propio rol. Si hace falta, pídaselo a otro usuario de
-                  administración.
-                </FormDescription>
-              ) : null}
-              <FormMessage />
-            </FormItem>
+          name="roles"
+          render={({ field, fieldState }) => (
+            <RolesField
+              ref={field.ref}
+              value={field.value}
+              onChange={cambiarRoles}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              esCuentaPropia={esCuentaPropia}
+            />
           )}
         />
 
@@ -214,11 +207,13 @@ export function UsuarioForm({
                     value={estudiante}
                     onChange={cambiarEstudiante}
                     estudiantePropioId={usuario?.estudianteId ?? null}
+                    soloLectura={esCuentaPropia}
                   />
                 </FormControl>
                 <FormDescription>
-                  Solo se muestran la matrícula y el nombre. Si el estudiante no aparece, pida a
-                  enfermería que lo registre primero.
+                  {esCuentaPropia
+                    ? 'No puede cambiar el estudiante vinculado a su propia cuenta. Pida a otro usuario de administración que haga el cambio.'
+                    : 'Al buscar solo salen los estudiantes sin cuenta.'}
                 </FormDescription>
                 <FormMessage />
               </FormItem>

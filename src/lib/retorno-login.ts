@@ -1,7 +1,7 @@
 /**
  * Única ruta a la que se vuelve después de iniciar sesión: la del carné QR. Quien escanea el QR sin
  * sesión pasa por el inicio de sesión y debe llegar al carné, no a su página de inicio. Las demás
- * rutas siguen yendo al inicio del rol.
+ * rutas siguen yendo a la página de inicio de la cuenta.
  */
 const PREFIJO_CARNE = '/carne/'
 
@@ -18,10 +18,10 @@ export function rutaDeRetorno(pathname: string): string | undefined {
 }
 
 /**
- * Adónde ir tras entrar. Quien abrió el QR sin sesión llega siempre al carné: si su rol no lo permite, es un intento suyo
- * y queda en la bitácora (RF-08). Si el carné quedó abierto de una sesión anterior, solo vuelve la misma cuenta, y solo
- * si todavía puede verlo: llevar a otra persona le mostraría datos de salud que no pidió y dejaría a su nombre una lectura
- * o un acceso denegado que no intentó.
+ * Adónde ir tras entrar. Quien abrió el QR sin sesión llega siempre al carné: si su cuenta no lo permite, es un intento
+ * suyo y queda en la bitácora (RF-08). Si el carné quedó abierto de una sesión anterior, solo vuelve la misma cuenta, y
+ * solo si todavía puede verlo: llevar a otra persona le mostraría datos de salud que no pidió y dejaría a su nombre una
+ * lectura o un acceso denegado que no intentó.
  */
 export function destinoTrasLogin(estado: unknown, usuario: string | undefined, puedeVerCarnes: boolean): string {
   const { desde, deOtraSesion, cuenta } = (estado as EstadoLogin) ?? {}

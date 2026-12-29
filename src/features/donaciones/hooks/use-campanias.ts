@@ -90,7 +90,7 @@ export function useCrearCampania() {
   })
 }
 
-/** Aprueba o rechaza (administración), cierra o cancela (enfermería). */
+/** Aprueba o rechaza (administración), cierra o cancela (enfermería). Con los dos roles se pueden hacer las cuatro. */
 export function useDecidirCampania() {
   const qc = useQueryClient()
   const gestiona = usePermiso('donacionesGestionar')
@@ -101,15 +101,20 @@ export function useDecidirCampania() {
         .post<CampaniaDonacion>(`${RUTA}/${d.id}/${d.accion}`, d.accion === 'rechazar' ? { motivo: d.motivo } : undefined)
         .then((r) => r.data),
     // También si falla: un 409 significa que otra persona ya decidió.
-    onSettled: async (decidida, error, { id }) => {
+    onSettled: async (decidida, error, { id, accion }) => {
       await releerListas(qc, error, decidida)
-      // Administración no lee el detalle ni guarda lo que venga del estudiante.
+      // Sin el rol de enfermería no se lee el detalle ni se guarda lo que venga del estudiante.
       if (!gestiona) return
       const queryKey = CLAVES.detalle(id)
       await qc.cancelQueries({ queryKey })
-      if (decidida) {
+      const leida = qc.getQueryData<CampaniaDonacion>(queryKey)
+      if (decidida && (accion === 'cerrar' || accion === 'cancelar')) {
         // La respuesta ya es la campaña completa: volver a pedirla sería otra lectura en la bitácora.
         qc.setQueryData(queryKey, decidida)
+      } else if (decidida && leida) {
+        // Aprobar y rechazar responden sin ningún dato del estudiante (D-05): solo se copia lo que cambió.
+        const { estado, fechaAprobacion, aprobadaPor, motivoRechazo } = decidida
+        qc.setQueryData(queryKey, { ...leida, estado, fechaAprobacion, aprobadaPor, motivoRechazo })
       } else {
         // Con un 409 el detalle se cierra: se vuelve a leer cuando alguien lo abra.
         const cerrado = isApiError(error) && error.status === 409

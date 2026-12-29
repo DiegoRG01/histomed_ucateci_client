@@ -76,6 +76,7 @@ Estados: Pendiente · En curso · Listo para revisión (lo pone el agente) · Ac
 | [C10](C10-mi-historia-clinica.md) | Portal del estudiante | RF-10, B2, B8, CP-05 | C05 | B07 | Listo para revisión |
 | [C11](C11-requisiciones-y-campanas.md) | Pantallas de requisiciones y de campañas de donación | D-15 (valor agregado) | C05 | B09 | Listo para revisión |
 | [C12](C12-despliegue.md) | Servir el cliente en la red local, sin pantallas vacías | D-14, RNF-01, RNF-03, C4, D3 | C07 a C10; C11 si no se recorta | B10 | Listo para revisión |
+| [C13](C13-varios-roles-por-usuario.md) | Usar y administrar cuentas con varios roles | RF-07, §3, D3, RNF-08, D-17 | C12 | B15 | Listo para revisión |
 
 **Olas.** Un agente del backend y uno del cliente pueden trabajar a la vez; dentro de un repositorio, uno a uno.
 
@@ -89,6 +90,10 @@ Estados: Pendiente · En curso · Listo para revisión (lo pone el agente) · Ac
 | 6 | B09 | C11 |
 | 7 | B10, B11, B13 | C12 |
 | 8 | B14 (con los dos repositorios) | — |
+| 9 | B15 | C13 |
+
+La ola 9 es posterior a los demás planes: el sustentante decidió el 29-dic-2026 que una cuenta pueda tener varios roles
+(D-17). B15 y C13 cambian el contrato de usuarios y de la sesión, así que **se integran a la vez**.
 
 **Si falta tiempo**, recorta en este orden: C11 con B09 (valor agregado) y la exportación CSV de C08 con B08. Si C11 se
 recorta, C12 quita esas dos entradas del menú.

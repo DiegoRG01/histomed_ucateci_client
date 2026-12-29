@@ -58,6 +58,7 @@ const resto: Column<CampaniaDonacion>[] = [
     cell: (row) => <Badge variant={ESTADO_CAMPANIA_VARIANTES[row.estado]}>{etiquetaCampania(row)}</Badge>,
   },
 ]
+/** Con el rol de enfermería, también si la cuenta tiene además el de administración. */
 const COLUMNAS_ENFERMERIA = [numero, fecha, estudiante, ...resto]
 /** Sin ningún dato del estudiante (D-05). */
 const COLUMNAS_ADMINISTRACION = [numero, fecha, ...resto]

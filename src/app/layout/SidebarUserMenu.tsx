@@ -1,10 +1,12 @@
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ROL_ETIQUETAS } from "@/types/role";
+import { etiquetaRoles } from "@/types/role";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -24,6 +26,7 @@ export function SidebarUserMenu() {
   const collapsed = state === "collapsed" && !isMobile;
   const nombre = user.nombreCompleto ?? user.username;
   const initials = nombre.slice(0, 2).toUpperCase();
+  const roles = etiquetaRoles(user.roles);
 
   return (
     <SidebarMenu>
@@ -32,7 +35,7 @@ export function SidebarUserMenu() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              aria-label={nombre}
+              aria-label={roles ? `${nombre}. ${roles}` : nombre}
               className="gap-3 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="size-8">
@@ -48,9 +51,10 @@ export function SidebarUserMenu() {
                 <span className="max-w-full truncate text-sm font-medium">
                   {nombre}
                 </span>
-                {user.rol ? (
+                {/* Con varios roles se corta: completos están arriba del menú que se abre. */}
+                {roles ? (
                   <span className="max-w-full truncate text-xs text-sidebar-foreground">
-                    {ROL_ETIQUETAS[user.rol]}
+                    {roles}
                   </span>
                 ) : null}
               </div>
@@ -59,8 +63,17 @@ export function SidebarUserMenu() {
           <DropdownMenuContent
             side={collapsed ? "right" : "top"}
             align="start"
-            className="w-48"
+            className="w-56"
           >
+            <DropdownMenuLabel className="space-y-0.5">
+              <span className="block wrap-anywhere">{nombre}</span>
+              {roles ? (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {roles}
+                </span>
+              ) : null}
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => logout("manual")}>
               <LogOut className="size-4" />
               Cerrar sesión

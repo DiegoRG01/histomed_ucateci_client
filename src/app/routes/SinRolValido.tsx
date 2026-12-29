@@ -11,7 +11,7 @@ export function SinRolValido() {
       <MensajePagina
         icono={<UserXIcon className="size-10" />}
         titulo="Su cuenta no tiene un rol válido"
-        descripcion="Pida a administración que le asigne un rol y vuelva a iniciar sesión."
+        descripcion="Pida a administración que le asigne al menos un rol y vuelva a iniciar sesión."
         acciones={
           <Button variant="outline" onClick={() => logout('manual')}>
             <LogOutIcon className="size-4" />

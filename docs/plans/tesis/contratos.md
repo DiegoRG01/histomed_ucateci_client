@@ -127,7 +127,7 @@ mínimo. Si vuelve a cruzarlo, se abre otra.
 
 ## 6. Mi historia clínica (B07 → C10)
 
-Rol ESTUDIANTE. Ningún endpoint recibe el id del estudiante: sale de la cuenta que inició sesión.
+Cuentas con el rol ESTUDIANTE. Ningún endpoint recibe el id del estudiante: sale de la cuenta que inició sesión.
 
 | Endpoint | Contrato |
 |---|---|
@@ -138,7 +138,8 @@ Rol ESTUDIANTE. Ningún endpoint recibe el id del estudiante: sale de la cuenta 
 | `DELETE /mi-historia/contactos/{id}` | 204; 409 si es el único contacto |
 
 403 (y fila en la bitácora) si el contacto es de otro estudiante; 404 si no existe; 409 si la cuenta no está
-vinculada, si el teléfono ya está en su historia o si se quita la marca al contacto principal sin marcar otro. Un estudiante que pide `/estudiantes/{id}/…` recibe 403 y queda registrado (CP-05).
+vinculada, si el teléfono ya está en su historia o si se quita la marca al contacto principal sin marcar otro. Una cuenta sin el rol
+ENFERMERIA que pide `/estudiantes/{id}/…` recibe 403 y queda registrada, aunque el id sea el suyo (CP-05).
 
 ## 7. Reportes y bitácora (B08 → C07, C08)
 
@@ -148,7 +149,8 @@ vinculada, si el teléfono ya está en su historia o si se quita la marca al con
   `[{ medicamentoId, medicamentoNombre, administraciones, unidades, unidadMedida }]`, ordenado por **unidades**.
 - `GET /auditoria`: filtros de hoy (`usuario`, `estudianteId`, `accion`, `resultado`, `recurso`, `desde`, `hasta`,
   `page`, `size`) más `rol` y `matricula`. La fila gana `estudianteMatricula: string | null`. Una matrícula inexistente
-  da una página vacía.
+  da una página vacía. Desde B15, `rol` lleva todos los roles de la cuenta en ese momento, y el filtro `rol` busca las
+  filas que contienen ese rol (§13).
 - `GET /auditoria/exportacion` (mismos filtros, sin paginar) → `text/csv;charset=UTF-8` con BOM, `Content-Disposition`
   con nombre `bitacora_AAAA-MM-DD.csv`; 400 si supera 50 000 filas. Consultar o exportar la bitácora no añade filas en
   ella: solo administración puede hacerlo y no es un acceso a una historia clínica.
@@ -166,10 +168,11 @@ vinculada, si el teléfono ya está en su historia o si se quita la marca al con
   `CANCELADA` con `motivoRechazo`. `POST /campanias-donacion` responde 200.
 - `mensaje` admite 500 caracteres, lo lee administración y llega por correo a los donantes: la pantalla advierte que no
   lleve nombres ni datos de salud.
+- Desde B15, `POST /campanias-donacion/{id}/aprobar` responde 409 a quien solicitó esa campaña (§13).
 
 ## 9. Migraciones Flyway (backend)
 
-La última escrita es V23 (no existe V6). Nunca se edita una aplicada. Cada plan usa **solo** su número y sube el
+La última escrita es V24 (no existe V6). Nunca se edita una aplicada. Cada plan usa **solo** su número y sube el
 conteo esperado en `data/MigracionesEncadenadasDesdeV11Test`.
 
 El SQL de los planes **se probó el 27-dic-2026** en PostgreSQL 16: V18 a V23 sobre V1–V17, con la base vacía y con datos
@@ -184,6 +187,9 @@ cambias algo, vuelve a probarlo.
 | V21 | B05 | `alertas_clinicas` |
 | V22 | B06 | `alertas_existencia_minima` y su disparador |
 | V23 | B10 | Permisos del usuario de la aplicación sobre la bitácora |
+| V24 | B15 | Varios roles por usuario; `registros_auditoria.rol` admite la lista de roles |
+
+El SQL de V24 se probó al ejecutar B15, en PostgreSQL 16, sobre V1–V23 con cuentas y filas de la bitácora ya creadas.
 
 ## 10. Bitácora
 
@@ -205,4 +211,43 @@ No se añaden valores a `RecursoAuditoria` ni a `AccionAuditoria` (los limita un
 
 Un cambio de contrato rompe al otro repositorio hasta que su par esté listo. No los separes en entregas distintas:
 **B02 con C02** (listados) · **B03 con C04** (principio activo obligatorio, alergia sin medicamento) · **B05 con C06**
-(confirmación de alertas) · **B06 con C09** (alertas de existencia mínima).
+(confirmación de alertas) · **B06 con C09** (alertas de existencia mínima) · **B15 con C13** (roles).
+
+## 13. Usuarios, sesión y roles (B15 → C13)
+
+Una cuenta tiene uno o varios de los cuatro roles (D-17). Actúa con todos a la vez: sus permisos son la **unión** de los
+de sus roles, sin elegir un rol activo. Se admite cualquier combinación.
+
+`roles` es una lista de `ADMIN`, `ENFERMERIA`, `ALMACEN` y `ESTUDIANTE`, sin repetir y **siempre en ese orden**.
+
+| Dónde | Hoy | Desde B15 |
+|---|---|---|
+| Cuerpo de `POST /usuarios` y `PUT /usuarios/{id}` | `rol: string` | `roles: string[]` |
+| Toda respuesta de `/usuarios` (listado, detalle, alta, edición, activar y desactivar) | `rol: string \| null` | `roles: string[]` |
+| `POST /auth/login`, `POST /auth/renovar`, `GET /auth/me` | `rol: string \| null` | `roles: string[]` |
+| Token | `rol` y `roles` | solo `roles`, con el formato de hoy: `"ROLE_ADMIN,ROLE_ENFERMERIA"` |
+| `GET /auditoria` y columna `rol` del CSV | un rol | los mismos campos: `"ADMIN,ENFERMERIA"`, o null si no había sesión |
+
+- **`rol` desaparece** de `/usuarios` y de `/auth`: no se envía ni se acepta. Un `PUT` antiguo con `rol` recibe 400. Si se
+  aceptara, borraría en silencio los demás roles de la cuenta.
+- **Lista vacía en una respuesta:** solo en cuentas que se quedaron sin rol (las que eran CONSULTA). No pueden entrar.
+- **Al guardar, 400:** si `roles` falta o está vacía, con `fieldErrors[].field = "roles"`; si trae un valor desconocido,
+  con el motivo en `message` y sin `fieldErrors`. Un valor repetido cuenta una vez y el orden de la petición no importa.
+- **Estudiante vinculado:** `estudianteId` es obligatorio si `roles` incluye `ESTUDIANTE` y no se admite si no lo incluye
+  (400). Al crear una cuenta con `ESTUDIANTE`, con o sin más roles, el nombre de usuario es la matrícula. Al editarla no
+  cambia nunca. Las respuestas de `/usuarios` ganan `estudianteNombre: string | null`, junto a `estudianteMatricula`: el
+  nombre de la cuenta puede no ser el del estudiante, y sin él no se ve a quién está vinculada. Es identificación, no un
+  dato clínico: administración ya lo ve al buscar al estudiante.
+- **409 al guardar un usuario:**
+  - si alguien cambia los roles de **su propia** cuenta, en cualquier sentido;
+  - si alguien cambia el estudiante vinculado a su propia cuenta;
+  - si el cambio deja al sistema sin una cuenta de administración activa.
+- **Sesiones:** cambiar el conjunto de roles cierra las sesiones de esa cuenta. Enviar los mismos en otro orden, no.
+- **Baja de un estudiante** (`DELETE /estudiantes/{id}`): si su cuenta solo tiene `ESTUDIANTE`, se desactiva, como hoy. Si
+  tiene más roles, pierde `ESTUDIANTE` y el vínculo, y conserva los demás. En los dos casos se cierran sus sesiones. 409 si
+  el registro es el de quien hace la petición: sería otra forma de cambiar los propios roles.
+- **`POST /campanias-donacion/{id}/aprobar`:** 409 si la campaña la solicitó la misma cuenta. Se compara con
+  `solicitadaPor`, que es el nombre de usuario. Rechazarla o cancelarla sí se puede.
+- **Bitácora:** cada fila guarda todos los roles que la cuenta tenía **en ese momento**, separados por comas y en el orden
+  de arriba. No dice con cuál de ellos actuó la persona. Las filas anteriores a V24 tienen un solo rol. El filtro `rol`
+  admite uno y devuelve las filas que lo contienen.

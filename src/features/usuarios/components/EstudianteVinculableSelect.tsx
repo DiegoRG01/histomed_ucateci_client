@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils'
 import { useEstudiantesVinculables } from '../hooks/useUsuarios'
 import type { EstudianteVinculable } from '../types'
 
-export type EstudianteSeleccionado = Pick<EstudianteVinculable, 'id' | 'matricula' | 'nombreCompleto'>
+/** Sin `nombreCompleto` se muestra solo la matrícula: el nombre de la cuenta no lo sustituye. */
+export type EstudianteSeleccionado = Pick<EstudianteVinculable, 'id' | 'matricula'> & { nombreCompleto: string | null }
 
 type EstudianteVinculableSelectProps = {
   /** id del input de búsqueda, para enlazarlo con su etiqueta (FormControl lo inyecta). */
@@ -20,12 +21,14 @@ type EstudianteVinculableSelectProps = {
   onChange: (estudiante: EstudianteSeleccionado | null) => void
   /** Estudiante ya vinculado a esta misma cuenta (edición): se puede volver a elegir aunque tenga cuenta. */
   estudiantePropioId?: number | null
+  /** El estudiante elegido se ve, pero no se puede cambiar (la cuenta de quien inició sesión). */
+  soloLectura?: boolean
   'aria-invalid'?: boolean
   'aria-describedby'?: string
 }
 
 /**
- * Busca un estudiante por nombre o matrícula para vincular la cuenta ESTUDIANTE (D-07). Muestra solo
+ * Busca un estudiante por nombre o matrícula para vincular una cuenta con el rol ESTUDIANTE (D-07). Muestra solo
  * matrícula y nombre: administración no ve datos clínicos (D-05).
  */
 export function EstudianteVinculableSelect({
@@ -33,6 +36,7 @@ export function EstudianteVinculableSelect({
   value,
   onChange,
   estudiantePropioId = null,
+  soloLectura = false,
   'aria-invalid': invalid = false,
   'aria-describedby': describedBy,
 }: EstudianteVinculableSelectProps) {
@@ -84,23 +88,25 @@ export function EstudianteVinculableSelect({
         className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted px-3 py-2"
       >
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{value.nombreCompleto}</p>
+          {value.nombreCompleto ? <p className="truncate text-sm font-medium">{value.nombreCompleto}</p> : null}
           <p className="text-xs text-muted-foreground">Matrícula {value.matricula}</p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setMoverFoco(true)
-            onChange(null)
-          }}
-          autoFocus={moverFoco}
-          aria-label="Cambiar el estudiante vinculado"
-        >
-          <XIcon className="size-4" />
-          Cambiar
-        </Button>
+        {soloLectura ? null : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setMoverFoco(true)
+              onChange(null)
+            }}
+            autoFocus={moverFoco}
+            aria-label="Cambiar el estudiante vinculado"
+          >
+            <XIcon className="size-4" />
+            Cambiar
+          </Button>
+        )}
       </div>
     )
   }
@@ -160,8 +166,8 @@ export function EstudianteVinculableSelect({
           </div>
         ) : resultados.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
-            No hay estudiantes con ese nombre o matrícula. Revise lo escrito; si el estudiante no
-            está registrado, pida a enfermería que lo registre primero.
+            No hay estudiantes sin cuenta con ese nombre o matrícula. Revise lo escrito. Si ya tiene una cuenta, edítela
+            y márquele los demás roles. Si no está registrado, pida a enfermería que lo registre.
           </p>
         ) : (
           <ul

@@ -4,7 +4,7 @@ import { getMedicamentosMasAdministrados, getVisitasPorMes } from '../api/report
 import type { Periodo } from '../periodo'
 import { CLAVES_REPORTES } from '../query-keys'
 
-// Reportes agregados, solo de administración (§3). Sin periodo, o con otro rol, no se pide nada: cada denegación deja
+// Reportes agregados, solo de administración (§3). Sin periodo, o sin ese rol, no se pide nada: cada denegación deja
 // una fila en la bitácora (RF-08).
 
 export function useVisitasPorMes(periodo: Periodo | null) {

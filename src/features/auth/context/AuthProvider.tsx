@@ -24,47 +24,24 @@ import {
   type CierreRegistrado,
   type MotivoCierre,
 } from '@/lib/sesion'
-import { isRole, type Role } from '@/types/role'
+import { mismosRoles, normalizarRoles, type Role } from '@/types/role'
 import { cerrarSesionEnServidor, obtenerPerfil, renovarToken } from '../api/login'
 import type { LoginResponse, PerfilResponse } from '../types'
 
-// Si llegara un token con varios roles (cuentas anteriores al rol único), se usa el de
-// mayor prioridad, igual que la migración V12 del backend.
-const PRIORIDAD: Role[] = ['ADMIN', 'ENFERMERIA', 'ALMACEN', 'ESTUDIANTE']
-
-function normalizarRol(valor: string): string {
-  // El backend emite las authorities de Spring Security con prefijo "ROLE_".
-  return valor.trim().replace(/^ROLE_/, '')
+/** Roles del token: el respaldo mientras no se conoce el perfil. */
+function rolesDeClaims({ roles }: Pick<JwtClaims, 'roles'>): Role[] {
+  return normalizarRoles(typeof roles === 'string' ? roles.split(',') : roles)
 }
 
-function rolesCandidatos(claims: Pick<JwtClaims, 'rol' | 'roles'>): string[] {
-  const candidatos: string[] = []
-  if (typeof claims.rol === 'string') candidatos.push(claims.rol)
-  if (typeof claims.roles === 'string') candidatos.push(...claims.roles.split(','))
-  else if (Array.isArray(claims.roles)) candidatos.push(...claims.roles)
-  return candidatos.filter((r): r is string => typeof r === 'string' && r.trim() !== '')
-}
-
-function elegirRol(candidatos: string[]): Role | null {
-  const validos = candidatos.map(normalizarRol).filter(isRole)
-  return PRIORIDAD.find((rol) => validos.includes(rol)) ?? null
-}
-
-/**
- * Usuario de la sesión. El rol de la respuesta del login o de /auth/me manda (contrato SEC-07); el
- * claim del token es el respaldo para un backend que todavía no envíe `rol`.
- */
+/** Usuario de la sesión. Mandan los roles de la respuesta del login o de /auth/me (SEC-07). */
 function userFrom(token: string, perfil: PerfilSesion | null): AuthUser | null {
   const claims = decodeJwt(token)
   if (!claims) return null
-  const rol = elegirRol(perfil?.rol ? [perfil.rol] : []) ?? elegirRol(rolesCandidatos(claims))
-  return { username: claims.sub, nombreCompleto: perfil?.nombreCompleto ?? null, rol }
-}
-
-function rolDeRespuesta(response: LoginResponse | PerfilResponse): Role | null {
-  return elegirRol(
-    rolesCandidatos({ rol: response.rol ?? undefined, roles: response.roles ?? undefined }),
-  )
+  return {
+    username: claims.sub,
+    nombreCompleto: perfil?.nombreCompleto ?? null,
+    roles: perfil?.roles ? normalizarRoles(perfil.roles) : rolesDeClaims(claims),
+  }
 }
 
 function minutosDeRespuesta(response: LoginResponse | PerfilResponse): number | null {
@@ -80,13 +57,16 @@ function nombreDeRespuesta(response: LoginResponse | PerfilResponse): string | n
 function perfilDe(response: LoginResponse | PerfilResponse, previo: PerfilSesion | null): PerfilSesion {
   return {
     nombreCompleto: nombreDeRespuesta(response) ?? previo?.nombreCompleto ?? null,
-    rol: rolDeRespuesta(response) ?? previo?.rol ?? null,
+    // Una respuesta sin `roles` no es lo mismo que una lista vacía: `??` sobre la lista ya normalizada no las distingue.
+    roles: response.roles ? normalizarRoles(response.roles) : (previo?.roles ?? null),
     inactividadMinutos: minutosDeRespuesta(response) ?? previo?.inactividadMinutos ?? null,
   }
 }
 
+/** Los roles se comparan uno a uno: cada respuesta trae una lista nueva y, con `===`, toda la interfaz se repintaría. */
 function mismoUsuario(a: AuthUser | null, b: AuthUser | null): boolean {
-  return a?.username === b?.username && a?.nombreCompleto === b?.nombreCompleto && a?.rol === b?.rol
+  if (!a || !b) return a === b
+  return a.username === b.username && a.nombreCompleto === b.nombreCompleto && mismosRoles(a.roles, b.roles)
 }
 
 // Token de una sesión cerrada al arrancar por inactividad: se revoca en el servidor tras montar.
@@ -226,7 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [cerrar],
   )
 
-  // Al arrancar: revoca el token de una sesión cerrada por inactividad y refresca rol y nombre con
+  // Al arrancar: revoca el token de una sesión cerrada por inactividad y refresca roles y nombre con
   // /auth/me (el servidor manda; un token revocado responde 401 y cierra la sesión).
   useEffect(() => {
     const pendiente = tokenPorRevocarAlArrancar

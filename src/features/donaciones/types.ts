@@ -14,8 +14,9 @@ export type NotificacionCampania = {
 }
 
 /**
- * CampaniaDonacionResponse (contratos §8). Para administración, todo lo del estudiante y los notificados llega en null
- * (D-05). Para enfermería, el listado trae quién es y solo el detalle, el tipo de sangre y los notificados.
+ * CampaniaDonacionResponse (contratos §8). Sin el rol de enfermería, todo lo del estudiante y los notificados llega en
+ * null (D-05). Con él, el listado trae quién es y solo el detalle, el tipo de sangre y los notificados. Aprobar y rechazar
+ * responden siempre sin esos datos, también a una cuenta con los dos roles.
  */
 export type CampaniaDonacion = {
   id: number

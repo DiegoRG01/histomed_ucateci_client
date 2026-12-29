@@ -13,9 +13,9 @@ function PaginaNoEncontrada() {
       titulo="Página no encontrada"
       descripcion="La dirección no existe o cambió. Revise el enlace, o vuelva a su inicio y use el menú."
       acciones={
-        user?.rol ? (
+        user?.roles.length ? (
           <Button asChild>
-            <Link to={homePath(user.rol)}>Ir a mi inicio</Link>
+            <Link to={homePath(user.roles)}>Ir a mi inicio</Link>
           </Button>
         ) : null
       }

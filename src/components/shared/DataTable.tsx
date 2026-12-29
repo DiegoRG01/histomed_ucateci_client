@@ -8,6 +8,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
+import { SinDatos } from "./SinDatos"
 import { cn } from "@/lib/utils"
 
 type Column<T> = {
@@ -71,6 +72,15 @@ function DataTable<T>({
     )
   }
 
+  // Sin la tabla: en una pantalla estrecha, el mensaje quedaría fuera de la vista, centrado entre columnas vacías.
+  if (data.length === 0) {
+    return (
+      <div className="rounded-xl border bg-card shadow-sm in-data-[slot=card]:rounded-lg in-data-[slot=card]:shadow-none">
+        <SinDatos mensaje={emptyMessage} />
+      </div>
+    )
+  }
+
   return (
     <Table>
       <TableHeader>
@@ -81,24 +91,15 @@ function DataTable<T>({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {data.length === 0 ? (
-          <TableRow>
-            <TableCell
-              colSpan={allColumns.length}
-              className="h-24 text-center text-muted-foreground"
-            >
-              {emptyMessage}
-            </TableCell>
+        {data.map((row, rowIndex) => (
+          <TableRow key={claveDeFila(row, rowIndex)}>
+            {allColumns.map((col) => (
+              <TableCell key={col.header} className={cn(col.className, col.className && "max-md:bg-card")}>
+                {col.cell(row)}
+              </TableCell>
+            ))}
           </TableRow>
-        ) : (
-          data.map((row, rowIndex) => (
-            <TableRow key={claveDeFila(row, rowIndex)}>
-              {allColumns.map((col) => (
-                <TableCell key={col.header} className={cn(col.className, col.className && "max-md:bg-card")}>{col.cell(row)}</TableCell>
-              ))}
-            </TableRow>
-          ))
-        )}
+        ))}
       </TableBody>
     </Table>
   )

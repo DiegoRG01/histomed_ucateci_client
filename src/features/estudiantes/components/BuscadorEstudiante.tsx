@@ -60,6 +60,8 @@ export function BuscadorEstudiante({
    * salir del campo, elegir o pasar a otra página la cancela.
    */
   const pendiente = useRef<string | null>(null)
+  const campo = useRef<HTMLInputElement>(null)
+  const botonReintentar = useRef<HTMLButtonElement>(null)
   const normalizado = normalizarFiltro(texto)
   const visible = abierta && normalizado.length > 0
 
@@ -136,6 +138,18 @@ export function BuscadorEstudiante({
           <Input
             {...lista.propsCampo}
             {...atributosCampo}
+            ref={campo}
+            onKeyDown={(event) => {
+              const boton = botonReintentar.current
+              // La lista se dibuja al final de la página: sin esto, Tab pasaría al control siguiente, la
+              // cerraría y con el teclado no se llegaría a «Reintentar».
+              if (event.key === 'Tab' && !event.shiftKey && visible && boton && !boton.disabled) {
+                event.preventDefault()
+                boton.focus()
+                return
+              }
+              lista.propsCampo.onKeyDown(event)
+            }}
             value={texto}
             onChange={(e) => {
               const valor = e.target.value
@@ -184,7 +198,20 @@ export function BuscadorEstudiante({
             <p className="text-sm text-destructive">
               {getErrorMessage(error, 'No se pudo completar la búsqueda')}
             </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <Button
+              ref={botonReintentar}
+              variant="outline"
+              size="sm"
+              onClick={() => refetch()}
+              // Y a la vuelta: la lista retiene el foco. Mayús+Tab vuelve al campo; Tab sigue desde él.
+              onKeyDown={(event) => {
+                if (event.key !== 'Tab') return
+                event.stopPropagation()
+                if (event.shiftKey) event.preventDefault()
+                campo.current?.focus()
+              }}
+              disabled={isFetching}
+            >
               Reintentar
             </Button>
           </div>

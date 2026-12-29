@@ -7,7 +7,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 export function SinRolValido() {
   const { logout } = useAuth()
   return (
-    <div className="flex min-h-svh items-center justify-center bg-background p-4">
+    <div className="flex min-h-svh items-center justify-center bg-page p-4">
       <MensajePagina
         icono={<UserXIcon className="size-10" />}
         titulo="Su cuenta no tiene un rol válido"

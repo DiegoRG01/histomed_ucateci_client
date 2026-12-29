@@ -14,7 +14,7 @@ function MensajePagina({ titulo, descripcion, icono, acciones }: MensajePaginaPr
     <div className="flex justify-center py-10">
       <Card className="w-full max-w-lg text-center">
         <CardHeader className="items-center">
-          {icono ? <div className="mx-auto mb-2 text-muted-foreground">{icono}</div> : null}
+          {icono ? <div className="mx-auto mb-2 flex size-20 items-center justify-center rounded-full bg-accent text-primary">{icono}</div> : null}
           <CardTitle className="text-xl">{titulo}</CardTitle>
           <CardDescription>{descripcion}</CardDescription>
         </CardHeader>

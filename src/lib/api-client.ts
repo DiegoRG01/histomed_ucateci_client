@@ -30,7 +30,7 @@ export const MENSAJES_ERROR = {
   sinConfirmar:
     'El servidor tardó demasiado en responder y no se sabe si el cambio se guardó. Compruébelo antes de repetirlo; si el problema continúa, avise a la persona encargada del sistema.',
   servidor: 'Ocurrió un error en el servidor. Intente de nuevo en unos minutos; si se repite, avise a la persona encargada del sistema.',
-  prohibido: 'Su rol no permite esta acción. Si la necesita para su trabajo, pida a administración que revise su rol.',
+  prohibido: 'Su cuenta no tiene permiso para realizar esta acción. Si la necesita para su trabajo, pida a administración que revise sus roles.',
   sesion: 'Su sesión terminó. Inicie sesión de nuevo para continuar.',
   credenciales:
     'Usuario o contraseña incorrectos. Revise ambos campos y que Bloq Mayús esté desactivado, y vuelva a intentarlo.',
@@ -123,7 +123,7 @@ const CODIGOS_SESION_REVOCADA = new Set([
  * Por qué terminó la sesión ante un 401. Manda el `codigo` del servidor (SEC-07). Sin él, se
  * deduce del token que se envió: si ya había vencido (o no se envió porque había vencido),
  * «expirada»; si seguía vigente, el servidor lo revocó (logout en otro equipo, cuenta desactivada o
- * cambio de rol).
+ * cambio de roles).
  */
 function motivoDel401(config: InternalAxiosRequestConfig | undefined, codigo?: string): MotivoCierre {
   if (codigo && CODIGOS_SESION_VENCIDA.has(codigo)) return 'expirada'

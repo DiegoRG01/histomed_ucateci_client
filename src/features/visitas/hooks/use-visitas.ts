@@ -1,6 +1,8 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { POLITICA_LECTURA_CLINICA } from '@/features/estudiantes/hooks/use-datos-criticos'
 import { CLAVES_ESTUDIANTE } from '@/features/estudiantes/query-keys'
+import { CLAVES_INVENTARIO } from '@/features/inventario/query-keys'
+import { CLAVES_REPORTES } from '@/features/reportes/query-keys'
 import { isApiError } from '@/lib/api-client'
 import type { PageResponse } from '@/types/pagination'
 import {
@@ -76,6 +78,7 @@ async function guardarVisita(qc: QueryClient, visita: Visita, { nueva = false } 
     descartarLectura(qc, visita.id),
     qc.cancelQueries({ queryKey: CLAVES_VISITA.listas }),
     qc.cancelQueries({ queryKey: historial }),
+    qc.cancelQueries({ queryKey: CLAVES_REPORTES.todos }),
   ])
   qc.setQueryData(CLAVES_VISITA.visita(visita.id), visita)
 
@@ -106,6 +109,8 @@ async function guardarVisita(qc: QueryClient, visita: Visita, { nueva = false } 
   }
 
   void qc.invalidateQueries({ queryKey: CLAVES_VISITA.listas })
+  // Si la cuenta es además de administración, «Inicio» y los reportes cuentan esta visita.
+  void qc.invalidateQueries({ queryKey: CLAVES_REPORTES.todos })
   // Al registrar, el historial sigue a la vista solo un instante: releerlo sería una lectura que nadie ve. Si su
   // primera lectura se acaba de descartar, en cambio, hay que repetirla o se quedaría cargando.
   void qc.invalidateQueries({ queryKey: historial, refetchType: nueva ? 'none' : 'active' })
@@ -132,6 +137,10 @@ function marcarPorComprobar(qc: QueryClient, error: unknown, id: number) {
   const visita = qc.getQueryData<Visita>(CLAVES_VISITA.visita(id))
   void qc.invalidateQueries({ queryKey: CLAVES_VISITA.visita(id), exact: true, refetchType: 'none' })
   void qc.invalidateQueries({ queryKey: CLAVES_VISITA.listas, refetchType: 'none' })
+  // Quizá sí se canceló, y los reportes no cuentan las canceladas. No están en esta pantalla: releerlos no quita nada.
+  void qc
+    .cancelQueries({ queryKey: CLAVES_REPORTES.todos })
+    .then(() => qc.invalidateQueries({ queryKey: CLAVES_REPORTES.todos }))
   if (visita) {
     void qc.invalidateQueries({ queryKey: CLAVES_ESTUDIANTE.visitas(visita.estudianteId), refetchType: 'none' })
   }
@@ -157,10 +166,11 @@ export function useRegistrarVisita(estudianteId: number) {
     onSuccess: ({ visita }) => guardarVisita(qc, visita, { nueva: true }),
     onError: async (error, body) => {
       if (!esResultadoIncierto(error)) return
-      const historial = CLAVES_ESTUDIANTE.visitas(body.estudianteId)
+      // Quizá sí se registró: también cambiaría lo que cuentan los reportes de quien es además de administración.
+      const claves = [CLAVES_ESTUDIANTE.visitas(body.estudianteId), CLAVES_REPORTES.todos]
       // Una lectura empezada antes del alta diría que no hay ninguna visita abierta.
-      await qc.cancelQueries({ queryKey: historial })
-      releerVariasVeces(() => qc.invalidateQueries({ queryKey: historial }))
+      await Promise.all(claves.map((queryKey) => qc.cancelQueries({ queryKey })))
+      releerVariasVeces(() => Promise.all(claves.map((queryKey) => qc.invalidateQueries({ queryKey }))))
     },
   })
 }
@@ -218,7 +228,16 @@ export function useAdministrarMedicamento(visita: Pick<Visita, 'id' | 'estudiant
   const qc = useQueryClient()
 
   // Ni la visita ni los datos críticos cambian: no se vuelven a leer (cada lectura va a la bitácora).
-  const claves = [CLAVES_VISITA.administraciones(visita.id), CLAVES_ESTUDIANTE.administraciones(visita.estudianteId)]
+  const claves = [
+    CLAVES_VISITA.administraciones(visita.id),
+    CLAVES_ESTUDIANTE.administraciones(visita.estudianteId),
+    // Administrar es una salida de inventario y cuenta en los reportes. Si la cuenta es además de almacén o de
+    // administración, vería lo anterior. Solo se piden de nuevo si están a la vista: a enfermería no le cuestan nada.
+    CLAVES_INVENTARIO.articulos,
+    CLAVES_INVENTARIO.movimientos,
+    CLAVES_INVENTARIO.alertasExistenciaMinima,
+    CLAVES_REPORTES.todos,
+  ]
   /** Una lectura empezada antes no traería el medicamento: parecería que falta por administrar. */
   const descartarLecturas = () => Promise.all(claves.map((queryKey) => qc.cancelQueries({ queryKey })))
   const releer = () => Promise.all(claves.map((queryKey) => qc.invalidateQueries({ queryKey })))

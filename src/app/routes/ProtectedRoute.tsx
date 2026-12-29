@@ -12,6 +12,6 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     const estado: EstadoLogin = desde ? { desde, deOtraSesion: huboSesion, cuenta: ultimaCuenta } : null
     return <Navigate to="/login" replace state={estado} />
   }
-  if (!user.rol) return <SinRolValido />
+  if (user.roles.length === 0) return <SinRolValido />
   return <>{children}</>
 }

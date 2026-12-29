@@ -10,7 +10,7 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
 import { getErrorMessage } from '@/lib/form-errors'
 import { useAuth } from '@/features/auth/hooks/useAuth'
-import { ROL_ETIQUETAS, isRole } from '@/types/role'
+import { ROL_ETIQUETAS } from '@/types/role'
 import {
   useActivarUsuario,
   useCreateUsuario,
@@ -25,7 +25,7 @@ import { UsuarioForm, type UsuarioFormMode } from './UsuarioForm'
 type Dialogo = { mode: UsuarioFormMode; usuario: Usuario | null; clave: number }
 
 /**
- * Gestión de usuarios (RF-07, D-07): alta, edición, cambio de rol, desactivación y reactivación.
+ * Gestión de usuarios (RF-07, D-07): alta, edición, cambio de roles, desactivación y reactivación.
  * El backend protege al último usuario de administración y a la propia cuenta; aquí se muestra su
  * mensaje tal cual.
  */
@@ -50,9 +50,9 @@ export function UsuarioListPage() {
   }
 
   async function guardar(values: UsuarioFormValues) {
-    if (!dialogo || !isRole(values.rol)) return
-    const rol = values.rol
-    const estudianteId = rol === 'ESTUDIANTE' ? values.estudianteId : null
+    if (!dialogo) return
+    const { roles } = values
+    const estudianteId = roles.includes('ESTUDIANTE') ? values.estudianteId : null
 
     if (dialogo.mode === 'crear') {
       await createMutation.mutateAsync({
@@ -60,7 +60,7 @@ export function UsuarioListPage() {
         password: values.password,
         nombreCompleto: values.nombreCompleto,
         email: values.email,
-        rol,
+        roles,
         estudianteId,
       })
       toast.success('Usuario creado')
@@ -70,7 +70,7 @@ export function UsuarioListPage() {
         body: {
           nombreCompleto: values.nombreCompleto,
           email: values.email,
-          rol,
+          roles,
           estudianteId,
           // Solo se envía si administración escribió una nueva (B5: nunca se muestra la actual).
           ...(values.password ? { password: values.password } : {}),
@@ -112,12 +112,19 @@ export function UsuarioListPage() {
     { header: 'Nombre completo', cell: (row) => row.nombreCompleto },
     { header: 'Correo electrónico', cell: (row) => row.email },
     {
-      header: 'Rol',
+      header: 'Roles',
       cell: (row) =>
-        row.rol ? (
-          <Badge variant="info">{ROL_ETIQUETAS[row.rol]}</Badge>
+        row.roles.length > 0 ? (
+          // Si no caben, pasan a otra línea: cuatro seguidas le quitarían sitio a «Acciones».
+          <ul className="flex max-w-52 flex-wrap gap-1">
+            {row.roles.map((rol) => (
+              <li key={rol} className="flex">
+                <Badge variant="info">{ROL_ETIQUETAS[rol]}</Badge>
+              </li>
+            ))}
+          </ul>
         ) : (
-          <Badge variant="outline" title="Edite el usuario y asígnele uno de los cuatro roles.">
+          <Badge variant="outline" title="Edite el usuario y márquele al menos un rol.">
             Sin rol válido
           </Badge>
         ),
@@ -175,7 +182,7 @@ export function UsuarioListPage() {
               </Button>
             }
             title={`¿Reactivar a ${row.username}?`}
-            description="El usuario podrá volver a iniciar sesión con su contraseña actual y el rol que tiene asignado."
+            description="El usuario podrá volver a iniciar sesión con su contraseña actual y los roles que tiene asignados."
             onConfirm={() => void reactivar(row)}
             isPending={activarMutation.isPending}
             confirmLabel="Reactivar"

@@ -6,6 +6,10 @@ export type RegistroAuditoria = {
   id: number
   fechaHora: string
   usuario: string | null
+  /**
+   * Todos los roles que tenía la cuenta en ese momento, separados por comas («ADMIN,ENFERMERIA»); no dice con cuál actuó.
+   * Las filas antiguas tienen uno solo. null: no había sesión.
+   */
   rol: string | null
   accion: string
   resultado: string

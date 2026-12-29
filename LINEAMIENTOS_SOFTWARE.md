@@ -1,6 +1,6 @@
 # Lineamientos de desarrollo del software — HistoMed UCATECI
 
-> Versión 1.4 · 27 de diciembre de 2026 (§6, §8 y §10 precisadas con la tesis; decisiones D-03 y D-13 a D-16 resueltas) · Derivado de la tesis «Sistema de información de historias clínicas y
+> Versión 1.5 · 29 de diciembre de 2026 (§6, §8 y §10 precisadas con la tesis; decisiones D-03 y D-13 a D-17 resueltas) · Derivado de la tesis «Sistema de información de historias clínicas y
 > dispensario médico para estudiantes de la Universidad Católica del Cibao, 2026-2027» (versión guardada el
 > 13-dic-2026, 20:06).
 >
@@ -145,12 +145,15 @@ marcado como **(propuesta)** o remite a una decisión abierta (D-nn).
 ### RF-07 · Usuarios y roles [Alc 6 · E7 · A7 · D3]
 - Exactamente **cuatro roles**: `ENFERMERIA`, `ALMACEN`, `ADMIN` (administración) y `ESTUDIANTE`. El nombre
   técnico `ADMIN` se conserva y equivale a administración; `CONSULTA` se reemplaza por `ESTUDIANTE` (decisión
-  del 13-dic-2026). **No hay otros roles** en la versión evaluada. Cada usuario tiene un solo rol, y la cuenta
-  `ESTUDIANTE` queda vinculada 1:1 a su registro de estudiante.
+  del 13-dic-2026). **No hay otros roles** en la versión evaluada.
+- Cada usuario tiene **uno o varios** de esos roles, en cualquier combinación. Actúa con todos a la vez: sus permisos
+  son la **unión** de los de sus roles, sin elegir un rol activo (D-17). La cuenta con el rol `ESTUDIANTE` queda
+  vinculada 1:1 a su registro de estudiante.
 - Administración **gestiona usuarios y permisos**. Interpretación adoptada (propuesta): crear, editar y desactivar
-  usuarios y asignarles o cambiarles el rol; la matriz rol–permiso de la sección 3 es fija en el código. Sin
-  autorregistro (ver D-07).
-- Cada rol ve un menú adaptado a sus tareas [D3]. Los permisos de cada rol están en la
+  usuarios y asignarles o cambiarles los roles; la matriz rol–permiso de la sección 3 es fija en el código. Sin
+  autorregistro (ver D-07). **Nadie cambia los roles de su propia cuenta**: lo hace otra persona de administración
+  (D-17). Por eso nadie da de baja su propio registro de estudiante: lo hace otra persona de enfermería.
+- Cada usuario ve un menú adaptado a las tareas de sus roles [D3]. Los permisos de cada rol están en la
   [sección 3](#3-matriz-de-roles-y-permisos).
 
 ### RF-08 · Bitácora de auditoría [Alc 7 · E8 · B3 · B4 · CP-03 · CP-04 · CP-05]
@@ -163,6 +166,7 @@ marcado como **(propuesta)** o remite a una decisión abierta (D-nn).
 - Cuenta como consulta cualquier lectura del contenido de una historia clínica: la vista de datos críticos, la
   historia completa, el historial de visitas y de medicamentos, y la consulta que hace el estudiante de su propia
   historia.
+- Cada registro guarda **todos los roles que tenía la cuenta en ese momento** (D-17). No dice con cuál de ellos actuó.
 - **Nadie puede modificarla ni borrarla**, ni siquiera administración, ni desde la API ni desde la base de datos
   con el usuario de la aplicación (RNF-04). No usa borrado lógico.
 - Administración la consulta. (Propuesta) Con filtros por usuario, estudiante, acción y rango de fechas.
@@ -175,9 +179,11 @@ marcado como **(propuesta)** o remite a una decisión abierta (D-nn).
 ### RF-10 · Módulo de consulta del estudiante [Alc 6 · E10 · B2 · B8 · CP-05]
 - El estudiante **inicia sesión** y consulta **solo su propia historia**: tipo de sangre, alergias, condiciones
   preexistentes, contactos de emergencia e historial de visitas.
-- Su **única** acción de escritura es **actualizar sus propios contactos de emergencia**. No puede modificar sus
-  datos clínicos.
-- Cualquier intento de ver la historia de otro estudiante se deniega y queda en la bitácora.
+- Con el rol de estudiante, su **única** acción de escritura es **actualizar sus propios contactos de emergencia**. No
+  puede modificar sus datos clínicos.
+- Cualquier intento de ver la historia de otro estudiante se deniega y queda en la bitácora, salvo que la cuenta tenga
+  además el rol de enfermería. Quien tiene los dos atiende como enfermería, también en su propia historia, y cada acceso
+  queda en la bitácora (D-17).
 
 ---
 
@@ -186,6 +192,10 @@ marcado como **(propuesta)** o remite a una decisión abierta (D-nn).
 Fuente: Capítulo 1, párrafo «Los permisos por rol son los siguientes». Lo que no figura como permitido está
 **denegado** (mínimo privilegio). Cada celda «No» es candidata a caso de prueba de acceso no autorizado
 (criterio 4: al menos cinco intentos por rol).
+
+La tabla es por rol. Una cuenta con varios puede hacer lo que permita **cualquiera** de ellos, y nada más (D-17). Una
+celda «No» dice que ese rol no da el permiso, no que la persona no pueda tenerlo por otro: por eso los casos de acceso
+denegado se hacen con cuentas de un solo rol.
 
 | Función | Enfermería | Almacén | Administración | Estudiante |
 |---|---|---|---|---|
@@ -212,8 +222,10 @@ Fuente: Capítulo 1, párrafo «Los permisos por rol son los siguientes». Lo qu
 | Aprobar, rechazar y recibir órdenes de requisición (valor agregado) | No | Sí | Sí | No |
 
 Notas:
-- **Administración no abre historias clínicas.** La tesis le asigna reportes, bitácora y usuarios; los reportes
-  son agregados. Si el dispensario necesita otra cosa, es un requisito nuevo del catálogo (decisión D-05).
+- **El rol de administración no abre historias clínicas.** La tesis le asigna reportes, bitácora y usuarios; los
+  reportes son agregados. Si el dispensario necesita otra cosa, es un requisito nuevo del catálogo (decisión D-05). Quien
+  cumple las dos funciones recibe además el rol de enfermería, se lo da otra persona de administración, y sus accesos
+  quedan en la bitácora (D-17).
 - Las filas de registro y selección de estudiantes, catálogo de medicamentos, artículos de inventario y reglas
   de alerta no aparecen literalmente en la tesis: se derivan de RF-01, RF-04, RF-05, RF-06 y de la exclusión (d),
   que impide importar estudiantes del sistema académico. Confírmalas con el catálogo de requisitos.
@@ -333,6 +345,8 @@ Reglas que afectan al desarrollo:
   **congelan con fecha y versión al cierre del diseño (semana 4)**.
 - En la semana 11 se ejecutan completos sobre la versión final. **Una función no entregada cuenta como caso no
   superado.**
+- Los intentos y los accesos por rol se hacen con **cuentas de un solo rol**, y las del escenario siguen siendo así
+  (D-17): con varios roles no se sabría cuál se está probando.
 - Cada caso se documenta con una evidencia (captura de pantalla o registro del sistema) asociada a su fila de la
   matriz. El ingeniero de software del Panel B revisa una muestra.
 
@@ -346,7 +360,8 @@ El sistema debe permitir completar, **sin ayuda**, estas tareas por rol:
 | Almacén | Registrar una entrada de inventario; registrar una salida; atender una alerta de existencia mínima |
 | Administración | Generar el reporte mensual; consultar la bitácora; crear un usuario con su rol |
 
-Las tareas se ejecutan en el orden indicado. Una tarea es exitosa cuando la persona la completa sin ayuda y el
+Las tareas de cada rol se hacen con una cuenta que solo tiene ese rol (D-17). Se ejecutan en el orden indicado. Una
+tarea es exitosa cuando la persona la completa sin ayuda y el
 sistema muestra el resultado esperado. Los estudiantes no participan en la prueba de usabilidad; su módulo se
 verifica con pruebas funcionales y de acceso, y con el ítem B2 del Panel B.
 
@@ -454,7 +469,8 @@ Una historia de usuario está terminada cuando:
 
 Para los agentes se añade: pruebas automáticas del backend en verde con la salida observada (el cliente no las lleva,
 D-16: sus casos se comprueban en el navegador), `pnpm lint` y `pnpm build` en verde en el cliente, autorización verificada en el
-backend para cada rol y, si toca historias clínicas, lecturas y escrituras registradas en la bitácora.
+backend para cada rol (y para una cuenta con varios, si cambian los permisos) y, si toca historias clínicas, lecturas y
+escrituras registradas en la bitácora.
 
 ### Trazabilidad e identificadores
 Usa identificadores estables y referencialos en planes, pruebas y mensajes:
@@ -543,7 +559,7 @@ en `.gitignore`).
 ## 10. Estado del código frente a la tesis (28-dic-2026)
 
 Foto de la rama `dev` de los dos repositorios, con la adaptación (etapas 0 a 13) ya fusionada; la suite del backend
-tiene, tras los planes B01 a B13, 128 clases y 2106 pruebas en verde. El 27-dic-2026 se comparó de nuevo con la tesis, ítem por ítem, y
+tiene, tras los planes B01 a B13 y B15, 130 clases y 3173 pruebas en verde. El 27-dic-2026 se comparó de nuevo con la tesis, ítem por ítem, y
 varias filas que decían «Cumple» se corrigieron. Lo que falta está repartido en planes ejecutables: en el backend,
 `tesis/planes/00-indice.md`; en el cliente, `docs/plans/tesis/00-indice.md`. **Verifica cada punto antes de actuar**:
 el código puede haber cambiado.
@@ -571,8 +587,8 @@ el código puede haber cambiado.
 | RF-04 Administración | Cumple en el backend | Descuenta la cantidad real como una salida trazable enlazada a la administración (D-04, V15). No se administra en visitas canceladas. Hay historial de medicamentos administrados por estudiante. Cada medicamento tiene principio activo (obligatorio al crearlo) y grupos terapéuticos; almacén clasifica los anteriores (V19, plan B03). Las reglas de alerta usan esa clasificación antes de guardar cada administración (V21, plan B05). |
 | RF-05 Inventario | Cumple en el backend | Sin lotes ni vencimientos. El saldo es la suma de los movimientos, actualizado con una operación atómica que impide quedar en negativo. La alerta usa `≤`, es solo para almacén (`GET /insumos/alertas-existencia-minima`) y la existencia mínima es editable. Cada alerta se guarda con su estado (pendiente, atendida o resuelta): la abre y la resuelve un disparador en la misma transacción que cambia el saldo o el mínimo, y almacén la atiende con `POST /insumos/alertas-existencia-minima/{alertaId}/atender` (V22, plan B06). |
 | RF-06 Alertas | Parcial | Las 13 reglas de `src/main/resources/catalogo/reglas-alerta.json` (V20, plan B04) se evalúan al registrar la visita y al administrar, para alergias y condiciones preexistentes. También alertan el medicamento vinculado a la alergia y el medicamento sin principio activo (D-13). Sin confirmar no se guarda nada (409); al administrar, el motivo es obligatorio. Cada alerta queda guardada con quién, cuándo y por qué se confirmó (V21, plan B05). Con los 30 casos sembrados se detectaron 15 de 15 conflictos, con 0 omitidas y 0 indebidas (`tesis/evidencias/criterio-3-alertas.md`): es una prueba técnica, con reglas sin validar. **Falta:** que personas escriban la fuente farmacológica de cada regla y la validen con enfermería (`tesis/ficha-validacion-reglas.md`), y que enfermería revise los casos. |
-| RF-07 Roles | Cumple | Cuatro roles, uno por usuario (V12). Administración crea, edita, cambia el rol, desactiva y reactiva usuarios; el último administrador está protegido; la cuenta de estudiante se vincula 1:1 a su registro (D-07). |
-| RF-08 Bitácora | Cumple en el backend | Registra cada lectura y escritura de una historia clínica y **todo** intento denegado (403, y 401 con un token rechazado), con usuario, rol, acción, recurso, estudiante, resultado y fecha y hora. Administración la consulta con filtros, también por rol y por matrícula (`GET /api/v1/auditoria`), y la descarga en un CSV de hasta 50 000 filas (`GET /api/v1/auditoria/exportacion`). La matrícula es el único dato del estudiante que ve (D-05, plan B08). La autorización por ruta deniega antes de leer o validar el cuerpo, así que ningún intento denegado queda sin registrar. Pruebas: `MatrizPermisosIntegrationTest` y `BitacoraHistoriaClinicaIntegrationTest` (criterios 4 y 5). Los listados de estudiantes y de visitas dejan una sola fila sin estudiante, pero ya no entregan datos de salud: se leen por id, con el estudiante registrado (plan B02). |
+| RF-07 Roles | Cumple | Cuatro roles; cada usuario tiene uno o varios y puede lo que permita cualquiera de ellos (V24, D-17, plan B15). Administración crea, edita, cambia los roles, desactiva y reactiva usuarios; nadie cambia los de su propia cuenta y el último administrador está protegido; la cuenta de estudiante se vincula 1:1 a su registro (D-07). |
+| RF-08 Bitácora | Cumple en el backend | Registra cada lectura y escritura de una historia clínica y **todo** intento denegado (403, y 401 con un token rechazado), con usuario, los roles que tenía la cuenta, acción, recurso, estudiante, resultado y fecha y hora. Administración la consulta con filtros, también por rol y por matrícula (`GET /api/v1/auditoria`), y la descarga en un CSV de hasta 50 000 filas (`GET /api/v1/auditoria/exportacion`). La matrícula es el único dato del estudiante que ve (D-05, plan B08). La autorización por ruta deniega antes de leer o validar el cuerpo, así que ningún intento denegado queda sin registrar. Pruebas: `MatrizPermisosIntegrationTest` y `BitacoraHistoriaClinicaIntegrationTest` (criterios 4 y 5). Los listados de estudiantes y de visitas dejan una sola fila sin estudiante, pero ya no entregan datos de salud: se leen por id, con el estudiante registrado (plan B02). |
 | RF-09 Reportes | Cumple en el backend | Visitas por mes y medicamentos más administrados, con periodo y agregados en la base de datos en la zona horaria del dispensario. Solo administración. Los medicamentos se ordenan por unidades administradas, que es lo que mide el Anexo 3, y cada fila trae su unidad de medida (plan B08). |
 | RF-10 Estudiante | Cumple en el backend | En `/api/v1/mi-historia` la cuenta `ESTUDIANTE` consulta sus datos críticos y sus visitas, y agrega, edita y elimina sus propios contactos de emergencia. Ningún endpoint recibe el id del estudiante: sale de la sesión. La historia o el contacto de otro dan 403 y quedan en la bitácora (CP-05). Los cambios simultáneos de una misma historia, suyos o de enfermería, no la dejan sin contacto principal (plan B07). |
 | RNF-04 Bitácora inmutable | Cumple | Un disparador de V13 rechaza `UPDATE`, `DELETE` y `TRUNCATE`; la entidad no tiene borrado lógico ni versión. En la evaluación, la aplicación se conecta con `histomed_app`, que no es dueño de las tablas y en la bitácora solo puede leer y añadir (V23, plan B10). La tabla de usuarios y permisos para el Panel B está en `tesis/evidencias/panel-b/permisos-bitacora.md`, con la salida de una base de comprobación: hay que repetirla en el servidor definitivo. **Límite:** `postgres` y `histomed_propietario` sí podrían alterarla; sus contraseñas las custodia el sustentante. |
@@ -582,7 +598,7 @@ el código puede haber cambiado.
 | RNF-11 FHIR | Cumple | `tesis/correspondencia-fhir.md` relaciona cada entidad con el recurso de la Tabla 1 y sus campos con elementos de FHIR R5; `tesis/modelo-entidad-relacion.md` se genera del esquema (plan B13). No hay API FHIR. El Panel B todavía no los ha revisado (ítem D7). |
 | Autorización | Cumple | Matriz de la sección 3 en `Permisos` y en todas las `@PreAuthorize`, más reglas por ruta generadas de ellas en la cadena de filtros. El carné exige una sesión de enfermería. Swagger solo con bandera. Lo que no figura se deniega. |
 | Datos sintéticos | Cumple en el backend | Datos de demostración (usuarios por rol, estudiante vinculado, inventario y catálogos) solo con `app.seed.demo=true`; el perfil `evaluacion` arranca sin ellos. En todos los perfiles se cargan el catálogo de reglas de alerta y las alergias, condiciones, grupos y principios activos que nombra. El escenario de la tesis tiene dos conjuntos disjuntos y reproducibles, `DEMO` y `EVAL` (300 estudiantes, 1000 visitas, 32 cuentas, 21 artículos y 30 casos de alerta), con sus respuestas esperadas en CSV. Se carga solo con `APP_ESCENARIO_ACTIVO=true` y una fecha base obligatoria; `scripts/evaluacion/restablecer.sh` vuelve al inicio sin borrar nada (plan B11). El 28-dic-2026 se cargó `DEMO` con el perfil `evaluacion` en una base desechable y coincidieron las respuestas esperadas. **Falta** el ensayo del sustentante en el servidor (plan B14). |
-| Pruebas | Cumple | 128 clases y 2106 pruebas: visitas, administración, alertas clínicas de alergia y de condición preexistente, movimientos, saldo y alertas de existencia mínima, reportes, bitácora, «mi historia clínica», sesión, usuarios y reglas de acceso, con PostgreSQL real (Testcontainers). |
+| Pruebas | Cumple | 130 clases y 3173 pruebas: visitas, administración, alertas clínicas de alergia y de condición preexistente, movimientos, saldo y alertas de existencia mínima, reportes, bitácora, «mi historia clínica», sesión, usuarios y reglas de acceso, con PostgreSQL real (Testcontainers). |
 
 **Fuera de alcance que sigue en el backend (valor agregado, D-02):** requisiciones (la recepción no genera
 entradas de inventario), campañas de donación con correo (sale solo cuando la aprobación ya está guardada y
@@ -600,11 +616,11 @@ Lotes, vencimientos, FEFO, alertas de vencimiento, trazabilidad por lote y el ro
 | RF-03 y RF-04 Visitas y administración | Cumple | Registrar, atender, finalizar (con la atención brindada obligatoria), cancelar y consultar visitas; la historia muestra las visitas y los medicamentos administrados previos (plan C05). En la visita se administran medicamentos con dosis y cantidad; si no hay existencias, se explica qué hacer sin mostrar el saldo (plan C06). |
 | RF-05 Inventario | Cumple | «Artículos de inventario» con saldo y existencia mínima editable, «Entradas y salidas» por artículo y alertas de existencia mínima solo para almacén. Sin lotes. Almacén indica el principio activo de cada medicamento y clasifica los que ya existían (plan C04). Almacén atiende las alertas desde «Inicio» o «Alertas de existencia mínima», con una nota opcional; la lista se actualiza sola cada minuto y las resueltas se consultan en su pestaña (plan C09). |
 | RF-06 Alertas | Cumple en la interfaz | Al registrar la visita y al administrar, un aviso muestra todas las alertas completas. Solo sus dos botones lo cierran; al administrar se pide el motivo. Si aparece una alerta nueva antes de confirmar, se avisa y se confirma otra vez (plan C06). CP-01 se recorrió el 27-dic-2026 en un navegador (Chromium) con datos sintéticos; no se probó con lector de pantalla ni en Safari. Las reglas siguen sin validar. |
-| RF-07 Usuarios y roles | Cumple | Un rol por usuario, vínculo con el estudiante para `ESTUDIANTE`, edición, desactivación y reactivación. |
-| RF-08 Bitácora | Cumple | Administración consulta la bitácora con filtros por usuario, rol, matrícula, acción, resultado, tipo de dato y fechas, ve cuántos registros hay y la exporta en CSV. Es de solo lectura (B4). Los intentos de abrir una pantalla prohibida también quedan registrados: el cliente hace una petición a ese recurso y el servidor la niega y la guarda (plan C08). |
+| RF-07 Usuarios y roles | Cumple | Uno o varios roles por usuario, con casillas (D-17); vínculo con el estudiante si uno de ellos es `ESTUDIANTE`; edición, desactivación y reactivación. Nadie cambia los roles de su propia cuenta (plan C13). |
+| RF-08 Bitácora | Cumple | Administración consulta la bitácora con filtros por usuario, rol, matrícula, acción, resultado, tipo de dato y fechas, ve cuántos registros hay y la exporta en CSV. Cada registro muestra todos los roles que tenía la cuenta; el filtro por rol encuentra también las cuentas con varios. Es de solo lectura (B4). Los intentos de abrir una pantalla prohibida también quedan registrados: el cliente hace una petición a ese recurso y el servidor la niega y la guarda (plan C08). |
 | RF-09 Reportes | Cumple | «Reportes mensuales» genera, por periodos de hasta 24 meses, las visitas por mes y los medicamentos más administrados con su unidad, sin datos de estudiantes. «Inicio» de administración muestra las visitas de este mes y los accesos a reportes, bitácora y usuarios (plan C07). |
 | RF-10 Estudiante | Cumple | «Mi historia clínica» muestra los datos críticos y las visitas propias, sin ningún botón para cambiarlos, y permite agregar, editar y eliminar los contactos de emergencia propios; el único contacto no se puede eliminar. Ninguna petición lleva el id del estudiante (plan C10). |
-| Menú por rol (D3) | Cumple | Matriz única (`PERMISOS`) para rutas, menú y acciones; todas las rutas con guard; página 404. Todas las entradas del menú abren una pantalla que funciona, también requisiciones y campañas (plan C11). El estudiante tiene su entrada, «Mi historia clínica». |
+| Menú por rol (D3) | Cumple | Matriz única (`PERMISOS`) para rutas, menú y acciones; todas las rutas con guard; página 404. Con varios roles, el menú reúne las entradas de todos, sin repetir (D-17). Todas las entradas del menú abren una pantalla que funciona, también requisiciones y campañas (plan C11). El estudiante tiene su entrada, «Mi historia clínica». |
 | Errores (C3) | Cumple | Errores normalizados en español que dicen cómo corregir, también los de red y los 500. Un fallo de carga muestra su aviso con «Reintentar», distinto de «no hay datos» (plan C02). Si el servidor no responde en 15 s, se dice; y si se estaba guardando, se pide comprobarlo antes de repetir. Las listas se vuelven a leer solas; una visita abierta no, para no perder el texto escrito (plan C12). |
 | Despliegue en la red local (RNF-03, D-14) | Cumple en el propio servidor | `pnpm evaluacion` compila y sirve el cliente en el puerto 5173 y reenvía `/api` al backend: una sola dirección, sea `http://localhost:5173` o `http://<IP>:5173`. La limitación de http está escrita en el README (plan C12). El 28-dic-2026 se recorrió con los cuatro roles en `localhost` (Chromium). **Falta:** iniciar sesión en un navegador desde un segundo equipo, y el recorrido sin internet. |
 | Terminología (C4) | Cumple | Glosario de la sección 12 y trato de usted en las pantallas existentes, también en los textos para lectores de pantalla (plan C02). |
@@ -649,9 +665,9 @@ Ningún agente las resuelve por su cuenta. Se registran aquí con la fecha y qui
 | D-02 | Qué hacer con los módulos fuera de alcance que ya existen | **Resuelta (13-dic-2026, sustentante):** lotes y vencimientos se eliminan; requisiciones, campañas de donación y carné QR (con sesión de enfermería) se conservan como valor agregado; `CONSULTA` se reemplaza por `ESTUDIANTE` | Sustentante |
 | D-03 | Cómo se dispara la alerta «al registrar una visita» | **Resuelta (27-dic-2026, sustentante):** al registrar la visita de un estudiante con alergias o condiciones que tienen reglas, el sistema muestra la alerta, que se confirma con un clic y queda guardada; al administrar se evalúa de nuevo cada medicamento, con motivo obligatorio para continuar | Sustentante |
 | D-04 | Si administrar un medicamento descuenta existencias automáticamente (hoy el backend descuenta una unidad fija) | **Resuelta (13-dic-2026, sustentante):** sí, como movimiento de salida trazable con la cantidad real, sin alterar los cinco movimientos de prueba del criterio 2 | Sustentante |
-| D-05 | Acceso de administración a las historias clínicas | **Resuelta (13-dic-2026, sustentante):** sin acceso (mínimo privilegio) | Sustentante |
+| D-05 | Acceso de administración a las historias clínicas | **Resuelta (13-dic-2026, sustentante):** sin acceso (mínimo privilegio). Se refiere al rol: ver D-17 para quien además es de enfermería | Sustentante |
 | D-06 | Minutos de inactividad antes del cierre de sesión | **Resuelta (13-dic-2026, sustentante):** 15 minutos, configurable, con renovación del token y cierre de sesión en el servidor | Sustentante |
-| D-07 | Quién registra a los estudiantes y cómo obtienen su cuenta (no hay integración con el sistema académico) | **Resuelta (13-dic-2026, sustentante):** enfermería registra los datos de identificación; administración crea la cuenta y la vincula 1:1 al registro, sin ver datos clínicos; usuario = matrícula | Sustentante |
+| D-07 | Quién registra a los estudiantes y cómo obtienen su cuenta (no hay integración con el sistema académico) | **Resuelta (13-dic-2026, sustentante):** enfermería registra los datos de identificación; administración crea la cuenta y la vincula 1:1 al registro, sin ver datos clínicos; usuario = matrícula al crear la cuenta. Ver D-17 para las cuentas con más roles | Sustentante |
 | D-08 | Quién mantiene los catálogos de medicamentos, alergias y condiciones | Medicamentos (con su principio activo y su grupo terapéutico): almacén; alergias y condiciones: enfermería. Los planes usan esta propuesta; confirmar | Sustentante y catálogo de requisitos |
 | D-09 | Cómo se declara en la tesis el código construido antes del estudio | Ver sección 10 | Sustentante con el asesor |
 | D-10 | Si las reglas de alerta se pueden editar en el sistema y cómo se revalidan | Cargarlas desde un archivo versionado, sin pantalla de edición. Una regla pendiente de validación también alerta; la evaluación formal se hace solo con reglas validadas. Los planes usan esta propuesta; confirmar | Sustentante |
@@ -661,6 +677,7 @@ Ningún agente las resuelve por su cuenta. Se registran aquí con la fecha y qui
 | D-14 | En qué equipos se hace la evaluación | **Resuelta (27-dic-2026, sustentante):** un servidor macOS con el cliente y la API en la misma dirección. La idea principal es que evalúe una sola persona en ese mismo equipo (`http://localhost:5173`); también se puede entrar por `http` y dirección IP desde otro equipo de la red local. **Limitación aceptada:** `http` no cifra lo que viaja por la red; es aceptable solo porque la red es local, los datos son sintéticos, las cuentas son de evaluación y todo se borra después. Con datos reales haría falta `https` | Sustentante |
 | D-15 | Qué se hace con las pantallas vacías de requisiciones y campañas de donación | **Resuelta (27-dic-2026, sustentante):** se construyen sus pantallas en el cliente como valor agregado, después de lo que la tesis exige | Sustentante |
 | D-16 | Si el cliente lleva pruebas automáticas | **Resuelta (27-dic-2026, sustentante):** no. No se instalan paquetes para probarlo; se comprueba con lo que ya hay (`lint`, `build` y el navegador). Además, las pruebas automáticas no formarán parte de la entrega que se presenta | Sustentante |
+| D-17 | Si un usuario puede tener más de un rol | **Resuelta (29-dic-2026, sustentante):** sí, de uno a los cuatro, en cualquier combinación. La cuenta actúa con todos a la vez, con un solo inicio de sesión y sin elegir un rol activo: sus permisos son la unión de los de sus roles. Quien tiene administración y enfermería abre historias por el rol de enfermería, y queda en la bitácora. Nadie cambia los roles de su propia cuenta: lo hace otra persona de administración; por eso nadie da de baja su propio registro de estudiante. Sustituye «un solo rol por usuario» de RF-07 y la indicación del plan B12 de no cambiarlo. **Pendiente:** el visto bueno del asesor, porque cambia el texto de la tesis. Detiene los Capítulos 1 a 3 del libro, no el código. Hasta que se edite el libro, esta decisión prevalece sobre su frase «Cada usuario tiene un solo rol»: no hay que detenerse por las reglas 2 y 3 de la §0 | Sustentante |
 
 ---
 
@@ -679,6 +696,7 @@ Usa siempre estos términos en pantallas, mensajes y documentación de usuario (
 | Existencia mínima | Stock mínimo |
 | Alerta clínica / Alerta de existencia mínima | Aviso, notificación |
 | Bitácora de auditoría | Log, historial de cambios |
+| Rol, roles | Perfil, tipo de usuario |
 
 Definiciones clave de la tesis:
 - **Datos críticos:** tipo de sangre, alergias, condiciones preexistentes y contactos de emergencia.
@@ -692,7 +710,8 @@ Definiciones clave de la tesis:
 ## 13. Lista de comprobación antes de cerrar una tarea
 
 - [ ] La tarea se traza a un `RF`, un `RQ` o una decisión registrada; no añade nada fuera de alcance.
-- [ ] La autorización se comprueba en el backend para los cuatro roles, con prueba de acceso denegado.
+- [ ] La autorización se comprueba en el backend para los cuatro roles, y para una cuenta con varios si cambian los
+      permisos, con prueba de acceso denegado.
 - [ ] Si toca historias clínicas, las lecturas, las escrituras y los intentos denegados quedan en la bitácora.
 - [ ] Los textos de la interfaz usan el glosario de la sección 12 y los errores dicen cómo corregir.
 - [ ] Solo se usaron datos sintéticos.

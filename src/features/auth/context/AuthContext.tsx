@@ -4,14 +4,14 @@ import type { MotivoCierre } from '@/lib/sesion'
 import type { LoginResponse } from '../types'
 
 /**
- * Usuario de la sesión. Cada usuario tiene un solo rol (RF-07). `rol` es null cuando ni la respuesta
- * del servidor ni el token traen un rol válido (por ejemplo, una cuenta con un rol del diseño
- * anterior): ProtectedRoute muestra entonces un mensaje en lugar del menú.
+ * Usuario de la sesión, con uno o varios roles (RF-07, D-17) en el orden de ROLES. La lista está vacía cuando ni la
+ * respuesta del servidor ni el token traen un rol válido: ProtectedRoute muestra entonces un mensaje en lugar del menú.
+ * Compruébelo con `roles.length`: una lista vacía cuenta como verdadera, y `!roles` nunca lo detecta.
  */
 export type AuthUser = {
   username: string
   nombreCompleto: string | null
-  rol: Role | null
+  roles: readonly Role[]
 }
 
 export type AuthContextValue = {

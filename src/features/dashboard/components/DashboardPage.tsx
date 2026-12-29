@@ -24,18 +24,20 @@ function Cabecera() {
 }
 
 /**
- * Inicio por rol (§3, D3, D-05). Cada widget se monta solo si el rol puede llamar a su
- * endpoint, para no generar denegaciones en la bitácora:
+ * Inicio por rol (§3, D3, D-05). Cada widget se monta solo si algún rol de la cuenta puede llamar a su
+ * endpoint, para no generar denegaciones en la bitácora. Con varios roles se ven los de todos:
  * - Enfermería: búsqueda rápida de estudiantes (camino a la historia clínica).
  * - Almacén: alertas de existencia mínima.
- * - Administración: visitas de este mes; sin datos clínicos ni de inventario.
+ * - Administración: visitas de este mes; por sí sola, sin datos clínicos ni de inventario.
  *
- * Todos tienen además accesos a sus módulos.
+ * Todas las cuentas tienen además accesos a sus módulos.
  */
 export function DashboardPage() {
   const verEstudiantes = usePermiso('estudiantesBuscarVer')
   const verAlertasExistencia = usePermiso('alertasExistenciaMinima')
   const verReportes = usePermiso('reportes')
+  // Almacén solo tiene dos accesos, que caben junto a las alertas. Con más roles harían una columna larga y estrecha.
+  const accesosAlLado = verAlertasExistencia && !verEstudiantes && !verReportes
 
   return (
     <div className="space-y-6">
@@ -57,7 +59,7 @@ export function DashboardPage() {
 
       {verReportes && <ResumenReportesCard />}
 
-      {verAlertasExistencia ? (
+      {accesosAlLado ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <AlertasExistenciaMinimaCard />
@@ -65,7 +67,10 @@ export function DashboardPage() {
           <AccesosRapidos />
         </div>
       ) : (
-        <AccesosRapidos />
+        <>
+          {verAlertasExistencia && <AlertasExistenciaMinimaCard />}
+          <AccesosRapidos />
+        </>
       )}
     </div>
   )

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
 import { releerAlGuardar } from '@/lib/resultado-incierto'
-import { isRole } from '@/types/role'
+import { normalizarRoles } from '@/types/role'
 import type { PageResponse } from '@/types/pagination'
 import type {
   CreateUsuarioRequest,
@@ -13,15 +13,14 @@ import type {
 
 const BASE = '/usuarios'
 
-/** Normaliza la respuesta del backend: un solo rol (con respaldo en `roles`) y el estado `habilitado`. */
+/** Normaliza la respuesta del backend: todos los roles válidos, en orden, y el estado `habilitado`. */
 function aUsuario(r: UsuarioResponse): Usuario {
-  const rol = r.rol ?? r.roles?.[0] ?? null
   return {
     id: r.id,
     username: r.username,
     nombreCompleto: r.nombreCompleto,
     email: r.email,
-    rol: isRole(rol) ? rol : null,
+    roles: normalizarRoles(r.roles),
     habilitado: r.habilitado !== false,
     estudianteId: r.estudianteId ?? null,
     estudianteMatricula: r.estudianteMatricula ?? null,
@@ -87,7 +86,7 @@ export function useActivarUsuario() {
 }
 
 /**
- * Búsqueda de estudiantes por nombre o matrícula para vincular una cuenta ESTUDIANTE (D-07). Solo
+ * Búsqueda de estudiantes por nombre o matrícula para vincular una cuenta con el rol ESTUDIANTE (D-07). Solo
  * datos de identificación. Se activa con al menos 2 caracteres.
  */
 export function useEstudiantesVinculables(filtro: string) {

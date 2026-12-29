@@ -1,5 +1,5 @@
 import { z } from 'zod/v4'
-import { isRole } from '@/types/role'
+import { ROLES, type Role } from '@/types/role'
 
 /** Mínimo de la contraseña; coincide con @Size(min = 8) de UsuarioRequest en el backend (SEC-08). */
 export const PASSWORD_MIN = 8
@@ -10,27 +10,27 @@ const MSG = {
   nombreCompleto: 'Escriba el nombre y los apellidos.',
   emailVacio: 'Escriba el correo electrónico.',
   email: 'Escriba un correo válido, por ejemplo nombre@ucateci.edu.do.',
-  rol: 'Seleccione el rol del usuario.',
+  roles: 'Marque al menos un rol.',
   estudiante: 'Seleccione el estudiante al que pertenece esta cuenta.',
 } as const
 
 const campos = {
-  // Para ESTUDIANTE el nombre de usuario es la matrícula del estudiante elegido (D-07); se valida abajo.
+  // Con el rol ESTUDIANTE el nombre de usuario es la matrícula del estudiante elegido (D-07); se valida abajo.
   username: z.string().trim(),
   nombreCompleto: z.string().trim().min(1, MSG.nombreCompleto),
   email: z.string().trim().min(1, MSG.emailVacio).email(MSG.email),
-  rol: z.string().refine(isRole, MSG.rol),
+  roles: z.array(z.enum(ROLES)).min(1, MSG.roles),
   estudianteId: z.number().int().positive().nullable(),
 }
 
-type Vinculo = { username: string; rol: string; estudianteId: number | null }
+type Vinculo = { username: string; roles: readonly Role[]; estudianteId: number | null }
 
 /**
- * Una cuenta ESTUDIANTE queda vinculada 1:1 a su registro y su nombre de usuario es la matrícula
- * (D-07); las demás cuentas necesitan un nombre de usuario escrito.
+ * Una cuenta con el rol ESTUDIANTE, solo o con otros, queda vinculada 1:1 a su registro y, al crearla, su nombre de
+ * usuario es la matrícula (D-07); las demás cuentas necesitan un nombre de usuario escrito.
  */
 function validarVinculo(valores: Vinculo, ctx: z.RefinementCtx) {
-  if (valores.rol === 'ESTUDIANTE') {
+  if (valores.roles.includes('ESTUDIANTE')) {
     if (valores.estudianteId == null) {
       ctx.addIssue({ code: 'custom', path: ['estudianteId'], message: MSG.estudiante })
     }

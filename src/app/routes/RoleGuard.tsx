@@ -14,9 +14,9 @@ function PaginaDenegada({ permiso }: { permiso: Permiso }) {
 }
 
 /**
- * Protege una ruta con un permiso de PERMISOS. Si el rol no lo tiene, muestra AccesoDenegado en el sitio (sin
- * redirigir: no hay bucles posibles). La página prohibida no se monta; solo sale una petición, para que el servidor
- * registre el intento (RF-08).
+ * Protege una ruta con un permiso de PERMISOS. Si ningún rol de la cuenta lo tiene, muestra AccesoDenegado en el
+ * sitio (sin redirigir: no hay bucles posibles). La página prohibida no se monta; solo sale una petición, para que el
+ * servidor registre el intento (RF-08).
  */
 export function RoleGuard({ permiso, children }: { permiso: Permiso; children: ReactNode }) {
   const permitido = usePermiso(permiso)

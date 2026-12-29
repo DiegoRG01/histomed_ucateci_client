@@ -76,8 +76,8 @@ export function LoginPage() {
               <h1>Iniciar sesión</h1>
             </CardTitle>
             <CardDescription>
-              Ingrese con su nombre de usuario y contraseña. Si es estudiante, su nombre de usuario es su
-              matrícula.
+              Ingrese con su nombre de usuario y contraseña. Si le crearon la cuenta como estudiante, su nombre de
+              usuario es su matrícula.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

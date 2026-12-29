@@ -9,7 +9,7 @@ import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { PaginationBar } from '@/components/shared/Pagination'
 import { formatFechaHora } from '@/lib/fechas'
-import { ROL_ETIQUETAS } from '@/types/role'
+import { etiquetaRoles } from '@/types/role'
 import { aParametros, leerFiltros, leerPagina, SIN_FILTROS, sonIguales, type FiltrosBitacora } from '../filtros'
 import { useBitacora, useExportarBitacora } from '../hooks/use-bitacora'
 import { ACCION_LABELS, etiqueta, RECURSO_LABELS, RESULTADO_LABELS } from '../labels'
@@ -27,7 +27,17 @@ function varianteResultado(resultado: string) {
 const columns: Column<RegistroAuditoria>[] = [
   { header: 'Fecha y hora', cell: (row) => formatFechaHora(row.fechaHora) },
   { header: 'Usuario', cell: (row) => row.usuario ?? '—' },
-  { header: 'Rol', cell: (row) => (row.rol ? etiqueta(ROL_ETIQUETAS, row.rol) : '—') },
+  {
+    header: 'Rol',
+    cell: (row) =>
+      row.rol ? (
+        <span className="block max-w-52 whitespace-normal">
+          {etiquetaRoles(row.rol.split(',').map((rol) => rol.trim()))}
+        </span>
+      ) : (
+        '—'
+      ),
+  },
   { header: 'Acción', cell: (row) => etiqueta(ACCION_LABELS, row.accion) },
   { header: 'Dato', cell: (row) => etiqueta(RECURSO_LABELS, row.recurso) },
   { header: 'Estudiante', cell: (row) => row.estudianteMatricula ?? '—' },

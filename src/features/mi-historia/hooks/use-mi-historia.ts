@@ -1,5 +1,13 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query'
 import { POLITICA_LECTURA_CLINICA } from '@/features/estudiantes/hooks/use-datos-criticos'
+import { CLAVES_ESTUDIANTE } from '@/features/estudiantes/query-keys'
 import type {
   ContactoEstudianteResponse,
   ContactoEstudianteUpdateRequest,
@@ -15,12 +23,18 @@ import type { VisitaPropia } from '../types'
 const BASE = '/mi-historia'
 const VISITAS_POR_PAGINA = 10
 
+/**
+ * Se lee de nuevo cada vez que se abre la página. Una cuenta que además es de enfermería pudo cambiar su propia historia
+ * desde «Estudiantes», que guarda otra copia.
+ */
+const POLITICA_LECTURA_PROPIA = { ...POLITICA_LECTURA_CLINICA, refetchOnMount: 'always' } as const
+
 /** Datos críticos de quien inició sesión. Ningún endpoint de este archivo recibe el id del estudiante (B2, CP-05). */
 export function useMiHistoria() {
   return useQuery({
     queryKey: CLAVES_MI_HISTORIA.datosCriticos,
     queryFn: () => apiClient.get<DatosCriticosResponse>(BASE).then((r) => r.data),
-    ...POLITICA_LECTURA_CLINICA,
+    ...POLITICA_LECTURA_PROPIA,
   })
 }
 
@@ -29,7 +43,7 @@ export function useMisContactos(estudianteId: number) {
   return useQuery({
     queryKey: CLAVES_MI_HISTORIA.contactosDe(estudianteId),
     queryFn: () => apiClient.get<ContactoEstudianteResponse[]>(`${BASE}/contactos`).then((r) => r.data),
-    ...POLITICA_LECTURA_CLINICA,
+    ...POLITICA_LECTURA_PROPIA,
   })
 }
 
@@ -42,7 +56,7 @@ export function useMisVisitas(estudianteId: number, pagina: number) {
         .get<PageResponse<VisitaPropia>>(`${BASE}/visitas`, { params: { page: pagina, size: VISITAS_POR_PAGINA } })
         .then((r) => r.data),
     placeholderData: keepPreviousData,
-    ...POLITICA_LECTURA_CLINICA,
+    ...POLITICA_LECTURA_PROPIA,
   })
 }
 
@@ -51,7 +65,13 @@ export function useMisVisitas(estudianteId: number, pagina: number) {
  * descarta la lectura en curso, que no traería el cambio.
  */
 async function refrescarContactos(qc: QueryClient, repetirSi?: () => boolean) {
-  const claves = [CLAVES_MI_HISTORIA.datosCriticos, CLAVES_MI_HISTORIA.contactos]
+  const propio = qc.getQueryData<DatosCriticosResponse>(CLAVES_MI_HISTORIA.datosCriticos)?.estudianteId
+  const claves: QueryKey[] = [
+    CLAVES_MI_HISTORIA.datosCriticos,
+    CLAVES_MI_HISTORIA.contactos,
+    // La copia que lee enfermería, por si la cuenta tiene los dos roles. No está a la vista: no se pide nada ahora.
+    ...(propio === undefined ? [] : [CLAVES_ESTUDIANTE.datosCriticos(propio), CLAVES_ESTUDIANTE.contactos(propio)]),
+  ]
   await Promise.all(claves.map((queryKey) => qc.cancelQueries({ queryKey })))
   const releer = () => Promise.all(claves.map((queryKey) => qc.invalidateQueries({ queryKey })))
   if (repetirSi) releerVariasVeces(async () => (repetirSi() ? releer() : undefined))

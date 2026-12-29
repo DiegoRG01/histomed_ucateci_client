@@ -20,11 +20,12 @@ export function opcionesCookie(protocolo: string = window.location.protocol): Co
 
 /**
  * Datos de presentación que devuelve el login (o /auth/me) y que no viajan en el token. No es
- * control de acceso: el backend vuelve a comprobar el rol en cada petición.
+ * control de acceso: el backend vuelve a comprobar los roles en cada petición.
  */
 export type PerfilSesion = {
   nombreCompleto: string | null
-  rol: string | null
+  /** null: no se sabe, por ejemplo con la cookie de una versión anterior. Mandan entonces los del token. */
+  roles: string[] | null
   /** Minutos de inactividad que fija el servidor (D-06). */
   inactividadMinutos: number | null
 }
@@ -85,7 +86,7 @@ export function getPerfil(): PerfilSesion | null {
     const minutos = parsed.inactividadMinutos
     return {
       nombreCompleto: typeof parsed.nombreCompleto === 'string' ? parsed.nombreCompleto : null,
-      rol: typeof parsed.rol === 'string' ? parsed.rol : null,
+      roles: Array.isArray(parsed.roles) ? parsed.roles.filter((r) => typeof r === 'string') : null,
       inactividadMinutos:
         typeof minutos === 'number' && Number.isFinite(minutos) && minutos > 0 ? minutos : null,
     }

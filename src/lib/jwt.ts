@@ -3,12 +3,10 @@ import { jwtDecode } from 'jwt-decode'
 export type JwtClaims = {
   sub: string
   /**
-   * Formato actual del backend: authorities separadas por coma ("ROLE_ENFERMERIA").
+   * Formato actual del backend: authorities separadas por coma ("ROLE_ENFERMERIA,ROLE_ALMACEN").
    * Se tolera también un arreglo por si el backend cambia el formato.
    */
   roles?: string | string[]
-  /** Rol único, si el backend lo emite como claim propio. */
-  rol?: string
   iat: number
   exp: number
 }

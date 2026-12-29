@@ -57,8 +57,8 @@ type RequisicionDetalleProps = {
 }
 
 /**
- * Detalle de una requisición, con lo que su rol puede hacer. Recibirla no mueve el saldo (contratos §8): se dice antes
- * de confirmar y después, con el enlace para registrar la entrada solo si su rol puede abrirlo.
+ * Detalle de una requisición, con lo que permiten los roles de la cuenta. Recibirla no mueve el saldo (contratos §8): se
+ * dice antes de confirmar y después, con el enlace para registrar la entrada solo si alguno de ellos puede abrirlo.
  */
 export function RequisicionDetalle({ orden, onCambio, onConflicto, onSinRespuesta }: RequisicionDetalleProps) {
   const decide = usePermiso('requisicionesAprobar')

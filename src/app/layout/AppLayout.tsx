@@ -17,8 +17,8 @@ import { cn } from '@/lib/utils'
 const RUTAS_CON_BUSCADOR = ['/inicio', '/estudiantes', '/visitas/nueva']
 
 /**
- * Marco de las páginas con sesión. Enfermería tiene en la cabecera el buscador de estudiantes, para llegar
- * a los datos críticos desde cualquier pantalla (RF-02); los demás roles solo ven la cabecera en el móvil.
+ * Marco de las páginas con sesión. Las cuentas con el rol de enfermería tienen en la cabecera el buscador de estudiantes,
+ * para llegar a los datos críticos desde cualquier pantalla (RF-02); las demás solo ven la cabecera en el móvil.
  */
 export function AppLayout() {
   const { pathname } = useLocation()

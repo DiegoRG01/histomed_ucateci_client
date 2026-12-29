@@ -60,7 +60,8 @@ export function EstudianteListPage() {
   function desactivar(row: EstudianteResumenResponse) {
     removeMutation.mutate(row.id, {
       onSuccess: () => toast.success(`Estudiante desactivado: ${row.nombre} ${row.apellido}`),
-      onError: (e) => toast.error(getErrorMessage(e, 'No se pudo desactivar al estudiante')),
+      // El mensaje dice qué hacer en lugar de la baja: hay que tener tiempo de leerlo.
+      onError: (e) => toast.error(getErrorMessage(e, 'No se pudo desactivar al estudiante'), { duration: 15_000 }),
     })
   }
 

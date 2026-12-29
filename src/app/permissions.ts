@@ -8,7 +8,7 @@ import type { Role } from '@/types/role'
  * (Permisos.java) y registra cada denegación en la bitácora.
  */
 export const PERMISOS = {
-  /** Página de inicio del personal. ESTUDIANTE tiene su propia página de aterrizaje. */
+  /** Página de inicio del personal. La cuenta que solo es de estudiante empieza en su historia. */
   inicio: ['ADMIN', 'ENFERMERIA', 'ALMACEN'],
 
   // Estudiantes e historia clínica (D-05: administración no abre historias).
@@ -52,19 +52,16 @@ export const PERMISOS = {
 
 export type Permiso = keyof typeof PERMISOS
 
-export function puede(rol: Role | null | undefined, permiso: Permiso): boolean {
-  if (!rol) return false
-  return (PERMISOS[permiso] as readonly Role[]).includes(rol)
+/** Los permisos de una cuenta son la unión de los de sus roles: basta con que uno lo tenga. */
+export function puede(roles: readonly Role[] | null | undefined, permiso: Permiso): boolean {
+  const permitidos: readonly Role[] = PERMISOS[permiso]
+  return (roles ?? []).some((rol) => permitidos.includes(rol))
 }
 
-const HOME_POR_ROL: Record<Role, string> = {
-  ADMIN: '/inicio',
-  ENFERMERIA: '/inicio',
-  ALMACEN: '/inicio',
-  ESTUDIANTE: '/mi-historia',
-}
-
-/** Página de inicio de cada rol. Nunca apunta a una ruta que el rol no pueda abrir. */
-export function homePath(rol: Role): string {
-  return HOME_POR_ROL[rol]
+/**
+ * Página de inicio de la cuenta: «Inicio» si tiene algún rol del personal; su historia si solo es de estudiante. Nunca
+ * apunta a una ruta que la cuenta no pueda abrir. Quien la llama comprueba antes que haya algún rol.
+ */
+export function homePath(roles: readonly Role[]): string {
+  return puede(roles, 'inicio') ? '/inicio' : '/mi-historia'
 }

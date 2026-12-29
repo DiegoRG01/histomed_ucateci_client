@@ -4,7 +4,7 @@ import { apiClient } from '@/lib/api-client'
 
 /**
  * Lleva al servidor un intento de abrir una pantalla prohibida; el servidor lo niega y lo guarda en la bitácora. No se
- * usa el resultado. Solo lo llama RoleGuard: un menú o una tarjeta nunca deben pedir lo que su rol no puede ver.
+ * usa el resultado. Solo lo llama RoleGuard: un menú o una tarjeta nunca deben pedir lo que la cuenta no puede ver.
  */
 export function useRegistrarIntentoDenegado(ruta: string | null) {
   const { key } = useLocation()

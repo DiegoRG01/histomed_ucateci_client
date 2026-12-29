@@ -8,7 +8,8 @@ const historia = (p: Parametros) => (idDe(p) ? `/estudiantes/${idDe(p)}/datos-cr
 /**
  * GET que protege cada permiso en el servidor. RoleGuard lo pide UNA vez cuando alguien abre una ruta prohibida, para que
  * el servidor registre el intento (RF-08, CP-03, CP-05). null: ningún GET se niega exactamente a los mismos roles.
- * El tipo obliga a decidirlo para cada permiso nuevo.
+ * El tipo obliga a decidirlo para cada permiso nuevo. Cada GET admite solo roles que tienen el permiso: si no lo tiene
+ * ninguno de los de la cuenta, el servidor también la niega.
  */
 export const SONDAS_DENEGACION: Record<Permiso, (p: Parametros) => string | null> = {
   inicio: () => null,

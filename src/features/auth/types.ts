@@ -13,9 +13,7 @@ export type LoginResponse = {
   tokenType: 'Bearer'
   username: string
   nombreCompleto?: string | null
-  /** Rol único (contrato nuevo del backend). */
-  rol?: string | null
-  /** Contrato de transición: arreglo de un solo elemento. */
+  /** Roles de la cuenta, uno o varios (contratos §13). Vacía: la cuenta se quedó sin ninguno válido. */
   roles?: string[] | null
   /**
    * Vencimiento del token (ISO-8601, UTC), campo `expiresAt` de JwtAuthResponse. Informativo: el
@@ -26,7 +24,7 @@ export type LoginResponse = {
   inactividadMinutos?: number | null
 }
 
-/** Respuesta de GET /auth/me: sin token; incluye el vínculo con el estudiante si el rol es ESTUDIANTE. */
+/** Respuesta de GET /auth/me: sin token; incluye el vínculo con el estudiante si la cuenta es de estudiante. */
 export type PerfilResponse = Omit<LoginResponse, 'token'> & {
   token?: string | null
   estudianteId?: number | null

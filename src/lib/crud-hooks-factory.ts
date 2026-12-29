@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { releerAlGuardar } from './resultado-incierto'
 
 type CrudHooksOptions = {
   /**
@@ -7,6 +8,13 @@ type CrudHooksOptions = {
    * donar del mismo estudiante sin volver a pedir todo lo demás.
    */
   invalidarTambien?: readonly QueryKey[]
+  /** Cuándo se vuelve a leer el recurso; p. ej. `POLITICA_LECTURA_CLINICA`. */
+  politicaLectura?: {
+    networkMode?: 'online' | 'always'
+    refetchOnReconnect?: boolean
+    refetchOnWindowFocus?: boolean
+    staleTime?: number
+  }
 }
 
 /**
@@ -35,20 +43,25 @@ export function createCrudHooks<TDto, TCreate, TUpdate, TList = unknown>(
 
   return {
     useList: (...args: unknown[]) =>
-      useQuery({ queryKey: [...base, 'list', args], queryFn: () => api.list(...args) }),
+      useQuery({
+        queryKey: [...base, 'list', args],
+        queryFn: () => api.list(...args),
+        ...options.politicaLectura,
+      }),
 
     useGetById: (id: number | string | undefined) =>
       useQuery({
         queryKey: [...base, id],
         queryFn: () => api.getById(id as number | string),
         enabled: id !== undefined,
+        ...options.politicaLectura,
       }),
 
     useCreate: () => {
       const queryClient = useQueryClient()
       return useMutation({
         mutationFn: api.create,
-        onSuccess: () => invalidar(queryClient),
+        ...releerAlGuardar(() => invalidar(queryClient)),
       })
     },
 
@@ -56,7 +69,7 @@ export function createCrudHooks<TDto, TCreate, TUpdate, TList = unknown>(
       const queryClient = useQueryClient()
       return useMutation({
         mutationFn: ({ id, body }: { id: number | string; body: TUpdate }) => api.update(id, body),
-        onSuccess: () => invalidar(queryClient),
+        ...releerAlGuardar(() => invalidar(queryClient)),
       })
     },
 
@@ -64,7 +77,7 @@ export function createCrudHooks<TDto, TCreate, TUpdate, TList = unknown>(
       const queryClient = useQueryClient()
       return useMutation({
         mutationFn: (id: number | string) => api.remove(id),
-        onSuccess: () => invalidar(queryClient),
+        ...releerAlGuardar(() => invalidar(queryClient)),
       })
     },
   }

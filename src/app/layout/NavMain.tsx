@@ -5,7 +5,6 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -30,8 +29,6 @@ type VisibleSection = {
   label: string
   items: (NavLeafItem | NavParentItem)[]
 }
-
-const PROXIMAMENTE = 'Próximamente'
 
 function isLeafItem(item: NavItem): item is NavLeafItem {
   return !item.children && item.path != null && item.permiso != null
@@ -71,19 +68,13 @@ function FlatItem({ item, pathname, onNavigate }: FlatItemProps) {
       <SidebarMenuButton
         asChild
         isActive={isPathActive(item.path, pathname)}
-        className={item.proximamente ? 'pr-24' : undefined}
-        tooltip={item.proximamente ? `${item.label} (${PROXIMAMENTE.toLowerCase()})` : item.label}
+        tooltip={item.label}
       >
         <NavLink to={item.path} end={item.path === '/'} onClick={onNavigate}>
           <item.icon />
           <span>{item.label}</span>
         </NavLink>
       </SidebarMenuButton>
-      {item.proximamente ? (
-        <SidebarMenuBadge className="text-[10px] font-normal text-muted-foreground">
-          {PROXIMAMENTE}
-        </SidebarMenuBadge>
-      ) : null}
     </SidebarMenuItem>
   )
 }
@@ -128,14 +119,11 @@ function CollapsibleItem({
                 <SidebarMenuSubButton
                   asChild
                   isActive={isPathActive(child.path, pathname)}
+                  // Una etiqueta larga pasa a la línea siguiente en lugar de cortarse con puntos suspensivos.
+                  className="h-auto min-h-7 py-1"
                 >
                   <NavLink to={child.path} onClick={onNavigate}>
-                    <span>{child.label}</span>
-                    {child.proximamente ? (
-                      <span className="ml-auto text-[10px] text-muted-foreground">
-                        {PROXIMAMENTE}
-                      </span>
-                    ) : null}
+                    <span className="whitespace-normal!">{child.label}</span>
                   </NavLink>
                 </SidebarMenuSubButton>
               </SidebarMenuSubItem>

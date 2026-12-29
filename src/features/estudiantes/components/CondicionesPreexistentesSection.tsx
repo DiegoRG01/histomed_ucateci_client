@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod/v4'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
+import { textoListaVacia } from '@/lib/lista-vacia'
 import { useCondicionesPreexistentes } from '../hooks/use-condiciones-preexistentes'
 import { useCondicionesPreexistentesCatalogo } from '../hooks/use-catalogos-clinicos'
 import type {
@@ -21,11 +23,15 @@ import {
   CondicionPreexistenteForm,
   type CondicionPreexistenteFormValues,
 } from './CondicionPreexistenteForm'
+import { InsigniaSinReglas, NotaSinReglas } from './SinReglas'
 
 const esquema = z.object({
   condicionId: z
     .number()
-    .min(1, 'Seleccione la condición en la lista; si no aparece, pida que la agreguen al catálogo.'),
+    .min(
+      1,
+      'Seleccione la condición en la lista. Si no aparece, avise a la persona responsable del dispensario para que se agregue.',
+    ),
 })
 
 const CAMPOS = ['condicionId'] as const
@@ -44,12 +50,11 @@ type CondicionesPreexistentesSectionProps = {
 /** Condiciones preexistentes (D-12): sustituye a «Enfermedades» y «Condiciones físicas». */
 export function CondicionesPreexistentesSection({ estudianteId }: CondicionesPreexistentesSectionProps) {
   const hooks = useCondicionesPreexistentes(estudianteId)
-  const { data, isLoading } = hooks.useList()
+  const { data, isPending, isError, error, refetch, isFetching } = hooks.useList()
   const createMutation = hooks.useCreate()
   const updateMutation = hooks.useUpdate()
   const removeMutation = hooks.useRemove()
-  const { data: catalogoData } = useCondicionesPreexistentesCatalogo()
-  const catalogo = useMemo(() => catalogoData ?? [], [catalogoData])
+  const catalogo = useCondicionesPreexistentesCatalogo()
 
   const [editing, setEditing] = useState<CondicionPreexistenteEstudianteResponse | null>(null)
 
@@ -67,10 +72,13 @@ export function CondicionesPreexistentesSection({ estudianteId }: CondicionesPre
     {
       header: 'Condición',
       cell: (row) => (
-        <span>
-          {row.condicionNombre}
-          {row.esCronica ? <span className="text-muted-foreground"> · crónica</span> : null}
-        </span>
+        <div className="space-y-1">
+          <p>
+            {row.condicionNombre}
+            {row.esCronica ? <span className="text-muted-foreground"> · crónica</span> : null}
+          </p>
+          {row.sinReglas === true && <InsigniaSinReglas />}
+        </div>
       ),
     },
     {
@@ -126,59 +134,83 @@ export function CondicionesPreexistentesSection({ estudianteId }: CondicionesPre
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <CondicionPreexistenteForm
-          form={form}
-          onSubmit={onSubmit}
-          onCancel={cancelEdit}
-          isPending={createMutation.isPending || updateMutation.isPending}
-          catalogo={catalogo}
-          condicionIdsExcluidas={condicionIdsExcluidas}
-          editando={editing !== null}
-        />
+        {isError && (
+          <ErrorCarga
+            error={error}
+            contexto="No se pudieron cargar las condiciones preexistentes"
+            onReintentar={() => void refetch()}
+            reintentando={isFetching}
+          />
+        )}
+        {/* Si falló y no hay lista, no se sabe qué está registrado: no se ofrece agregar. */}
+        {(isPending || data !== undefined) && (
+          <>
+            <CondicionPreexistenteForm
+              form={form}
+              onSubmit={onSubmit}
+              onCancel={cancelEdit}
+              isPending={createMutation.isPending || updateMutation.isPending}
+              catalogo={catalogo.data}
+              errorCatalogo={
+                catalogo.isError && (
+                  <ErrorCarga
+                    error={catalogo.error}
+                    contexto="No se pudo cargar el catálogo de condiciones preexistentes"
+                    onReintentar={() => void catalogo.refetch()}
+                    reintentando={catalogo.isFetching}
+                  />
+                )
+              }
+              condicionIdsExcluidas={condicionIdsExcluidas}
+              editando={editing !== null}
+            />
 
-        <DataTable
-          columns={columns}
-          data={registradas}
-          isLoading={isLoading}
-          emptyMessage="Sin condiciones preexistentes registradas."
-          rowActions={(row) => (
-            <div className="flex gap-1">
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Editar la condición ${row.condicionNombre}`}
-                onClick={() => {
-                  setEditing(row)
-                  form.reset({ condicionId: row.condicionId })
-                }}
-              >
-                <PencilIcon />
-              </Button>
-              <ConfirmDeleteDialog
-                trigger={
-                  <Button variant="ghost" size="icon-xs" aria-label={`Eliminar la condición ${row.condicionNombre}`}>
-                    <Trash2Icon />
+            <DataTable
+              columns={columns}
+              data={registradas}
+              isLoading={isPending}
+              emptyMessage={textoListaVacia({ isFetching, isError }, 'Sin condiciones preexistentes registradas.')}
+              rowActions={(row) => (
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Editar la condición ${row.condicionNombre}`}
+                    onClick={() => {
+                      setEditing(row)
+                      form.reset({ condicionId: row.condicionId })
+                    }}
+                  >
+                    <PencilIcon />
                   </Button>
-                }
-                title="Eliminar condición preexistente"
-                description={`¿Desea eliminar «${row.condicionNombre}» de la historia clínica?`}
-                onConfirm={() =>
-                  removeMutation.mutate(row.id, {
-                    onSuccess: () => {
-                      if (editing?.id === row.id) cancelEdit()
-                      toast.success('Condición preexistente eliminada de la historia clínica')
-                    },
-                    onError: (error) =>
-                      toast.error(getErrorMessage(error, 'No se pudo eliminar la condición preexistente')),
-                  })
-                }
-                isPending={removeMutation.isPending}
-                confirmLabel="Eliminar"
-                pendingLabel="Eliminando..."
-              />
-            </div>
-          )}
-        />
+                  <ConfirmDeleteDialog
+                    trigger={
+                      <Button variant="ghost" size="icon-xs" aria-label={`Eliminar la condición ${row.condicionNombre}`}>
+                        <Trash2Icon />
+                      </Button>
+                    }
+                    title="Eliminar condición preexistente"
+                    description={`¿Desea eliminar «${row.condicionNombre}» de la historia clínica?`}
+                    onConfirm={() =>
+                      removeMutation.mutate(row.id, {
+                        onSuccess: () => {
+                          if (editing?.id === row.id) cancelEdit()
+                          toast.success('Condición preexistente eliminada de la historia clínica')
+                        },
+                        onError: (error) =>
+                          toast.error(getErrorMessage(error, 'No se pudo eliminar la condición preexistente')),
+                      })
+                    }
+                    isPending={removeMutation.isPending}
+                    confirmLabel="Eliminar"
+                    pendingLabel="Eliminando…"
+                  />
+                </div>
+              )}
+            />
+            {registradas.some((c) => c.sinReglas === true) && <NotaSinReglas />}
+          </>
+        )}
       </CardContent>
     </Card>
   )

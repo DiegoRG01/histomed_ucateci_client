@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { mapApiErrorToForm } from '@/lib/form-errors'
 import { useMedicoReferencia, useSaveMedicoReferencia } from '../hooks/use-medico-referencia'
 import type { MedicoReferenciaRequest, MedicoReferenciaResponse } from '../types'
@@ -43,7 +44,7 @@ type MedicoReferenciaSectionProps = {
 }
 
 export function MedicoReferenciaSection({ estudianteId }: MedicoReferenciaSectionProps) {
-  const { data, isLoading } = useMedicoReferencia(estudianteId)
+  const { data, isPending, isError, error, refetch, isFetching } = useMedicoReferencia(estudianteId)
   const saveMutation = useSaveMedicoReferencia(estudianteId)
 
   const form = useForm<MedicoReferenciaFormValues>({
@@ -52,10 +53,10 @@ export function MedicoReferenciaSection({ estudianteId }: MedicoReferenciaSectio
   })
 
   useEffect(() => {
-    if (!isLoading && !form.formState.isDirty) {
-      form.reset(resetValuesFrom(data ?? null))
+    if (data !== undefined && !form.formState.isDirty) {
+      form.reset(resetValuesFrom(data))
     }
-  }, [data, isLoading, form])
+  }, [data, form])
 
   async function onSubmit(values: MedicoReferenciaFormValues) {
     const body: MedicoReferenciaRequest = {
@@ -79,9 +80,17 @@ export function MedicoReferenciaSection({ estudianteId }: MedicoReferenciaSectio
         <CardTitle>Médico de referencia</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
-        {isLoading ? (
-          <Skeleton className="h-64 w-full" />
-        ) : (
+        {isError && (
+          <ErrorCarga
+            error={error}
+            contexto="No se pudo cargar el médico de referencia"
+            onReintentar={() => void refetch()}
+            reintentando={isFetching}
+          />
+        )}
+        {isPending && <Skeleton className="h-64 w-full" />}
+        {/* `null` es «no tiene» (404). Sin respuesta no hay formulario: guardarlo vacío sustituiría lo registrado. */}
+        {data !== undefined && (
           <MedicoReferenciaForm
             form={form}
             onSubmit={onSubmit}

@@ -11,6 +11,21 @@ export type TipoInsumo = 'MEDICAMENTO' | 'INSUMO'
  */
 export type TipoMovimiento = 'ENTRADA' | 'SALIDA' | 'AJUSTE' | 'MERMA'
 
+/** Referencia corta a una entrada de catálogo. */
+export type ReferenciaCatalogo = { id: number; nombre: string }
+
+/** PrincipioActivoResponse (contratos §4). */
+export type PrincipioActivo = ReferenciaCatalogo & {
+  gruposTerapeuticos: ReferenciaCatalogo[]
+  activo: boolean
+}
+
+/** Lleva los grupos o `sinGrupoTerapeutico: true`, nunca las dos cosas ni ninguna: el servidor responde 400. */
+export type CreatePrincipioActivoRequest = { nombre: string } & (
+  | { gruposTerapeuticosIds: number[] }
+  | { sinGrupoTerapeutico: true }
+)
+
 /** InsumoResponse: artículo de inventario (medicamento o material) con su saldo. */
 export type ArticuloInventario = {
   id: number
@@ -41,8 +56,11 @@ export type Medicamento = {
   controlado: boolean
   concentracion: string | null
   viaAdministracion: string | null
-  /** Nombres de los tipos de medicamento. */
+  /** Nombres de sus grupos terapéuticos. */
   tiposMedicamento: string[]
+  principiosActivos: ReferenciaCatalogo[]
+  /** Tiene al menos un principio activo; si no, sus contraindicaciones no se pueden comprobar (D-13). */
+  clasificado: boolean
   activo?: boolean
 }
 
@@ -62,8 +80,12 @@ export type CreateMedicamentoRequest = {
   controlado: boolean
   concentracion: string
   viaAdministracion: string
+  principiosActivosIds: number[]
   tiposMedicamentoIds: number[]
 }
+
+/** PUT /medicamentos/{id}/clasificacion. Sin `tiposMedicamentoIds`, el medicamento conserva sus grupos. */
+export type ClasificacionMedicamentoRequest = { principiosActivosIds: number[]; tiposMedicamentoIds?: number[] }
 
 /** ExistenciaMinimaRequest para PUT /insumos/{id}/existencia-minima. */
 export type ExistenciaMinimaRequest = {
@@ -79,13 +101,31 @@ export type ExistenciaArticulo = {
   bajoMinimo: boolean
 }
 
-/** StockBajoAlertaResponse de GET /insumos/alertas-existencia-minima. */
+export type EstadoAlertaExistencia = 'PENDIENTE' | 'ATENDIDA' | 'RESUELTA'
+
+/**
+ * Alerta de existencia mínima (contratos §5). El servidor la abre cuando el saldo queda igual o inferior al mínimo y la
+ * resuelve cuando lo supera; almacén solo la marca como atendida.
+ */
 export type AlertaExistenciaMinima = {
+  id: number
   insumoId: number
   insumoNombre: string
+  /** Saldo y existencia mínima de ahora. */
   stockActual: number
   stockMinimo: number
-  unidadMedida?: string
+  unidadMedida: string | null
+  estado: EstadoAlertaExistencia
+  /** Saldo y existencia mínima que había al abrirse. */
+  saldoAlAbrir: number
+  minimoAlAbrir: number
+  /** Instant ISO-8601, como las demás fechas. */
+  fechaApertura: string
+  fechaAtencion: string | null
+  /** Nombre de usuario; puede faltar aunque la alerta se haya atendido. */
+  atendidaPor: string | null
+  notaAtencion: string | null
+  fechaCierre: string | null
 }
 
 /** MovimientoInventarioResponse. */

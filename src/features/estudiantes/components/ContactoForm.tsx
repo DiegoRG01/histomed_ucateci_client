@@ -50,7 +50,7 @@ export function ContactoForm({ form, onSubmit, onCancel, isPending, mode }: Cont
             type="tel"
             inputMode="tel"
             {...form.register('telefono')}
-            placeholder="Ejemplo: 809-555-0101"
+            placeholder="Por ejemplo, 809-555-0101"
             autoComplete="off"
             aria-invalid={Boolean(errors.telefono)}
             aria-describedby={errors.telefono ? 'contacto-telefono-error' : undefined}
@@ -59,12 +59,11 @@ export function ContactoForm({ form, onSubmit, onCancel, isPending, mode }: Cont
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="contacto-email">Correo electrónico</Label>
+          <Label htmlFor="contacto-email">Correo electrónico (opcional)</Label>
           <Input
             id="contacto-email"
             type="email"
             {...form.register('email')}
-            placeholder="Opcional"
             autoComplete="off"
             aria-invalid={Boolean(errors.email)}
             aria-describedby={errors.email ? 'contacto-email-error' : undefined}
@@ -73,11 +72,11 @@ export function ContactoForm({ form, onSubmit, onCancel, isPending, mode }: Cont
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="contacto-parentesco">Parentesco</Label>
+          <Label htmlFor="contacto-parentesco">Parentesco (opcional)</Label>
           <Input
             id="contacto-parentesco"
             {...form.register('parentesco')}
-            placeholder="Por ejemplo: madre, tío, tutor (opcional)"
+            placeholder="Por ejemplo, madre, tío o tutor"
             aria-invalid={Boolean(errors.parentesco)}
             aria-describedby={errors.parentesco ? 'contacto-parentesco-error' : undefined}
           />

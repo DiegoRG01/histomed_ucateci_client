@@ -10,6 +10,7 @@ import {
 } from '@/lib/auth-token'
 import { decodeJwt, type JwtClaims } from '@/lib/jwt'
 import { setUnauthorizedHandler } from '@/lib/api-client'
+import { esPaginaRecuperada } from '@/lib/retorno-login'
 import {
   anunciarCierre,
   escucharCierreEnOtraPestana,
@@ -115,6 +116,7 @@ function estadoInicial(): AuthUser | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [user, setUser] = useState<AuthUser | null>(estadoInicial)
+  const [huboSesion, setHuboSesion] = useState(() => user !== null || esPaginaRecuperada())
   const [inactividadMinutos, setInactividadMinutos] = useState(() =>
     minutosInactividad(getPerfil()?.inactividadMinutos),
   )
@@ -129,6 +131,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const nuevo = userFrom(token, perfil)
     sesionActiva.current = nuevo !== null
     setUser((actual) => (mismoUsuario(actual, nuevo) ? actual : nuevo))
+    if (nuevo) setHuboSesion(true)
+    return nuevo
   }, [])
 
   const cerrar = useCallback(
@@ -173,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registrarActividad(ahora)
       // El token recién emitido cuenta como la última renovación (ver useInactivityLogout).
       registrarIntentoRenovacion(ahora)
-      aplicarSesion(response.token, perfilDe(response, null))
+      return aplicarSesion(response.token, perfilDe(response, null))
     },
     [queryClient, aplicarSesion],
   )
@@ -241,6 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isAuthenticated: !!user,
+        huboSesion,
         inactividadMinutos,
         setSession,
         logout,

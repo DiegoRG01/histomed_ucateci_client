@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useForm, useWatch, type Path } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 
@@ -7,7 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ErrorCampo } from '@/components/shared/ErrorCampo'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
+import { esResultadoIncierto } from '@/lib/resultado-incierto'
 import { useExistenciaArticulo } from '../hooks/useInventario'
 import { mostrarErrorServidor } from '../form-utils'
 import { movimientoSchema, type MovimientoFormValues } from '../inventario-schemas'
@@ -16,7 +20,10 @@ import type { ArticuloInventario } from '../types'
 const CAMPOS: ReadonlyArray<Path<MovimientoFormValues>> = ['insumoId', 'tipo', 'cantidad', 'motivo']
 
 type MovimientoFormProps = {
-  articulos: ArticuloInventario[]
+  /** Artículos de inventario (GET /insumos); `undefined` mientras no se han podido cargar. */
+  articulos: ArticuloInventario[] | undefined
+  /** Aviso de que los artículos no se pudieron cargar; va debajo del selector. */
+  errorArticulos?: ReactNode
   /** Artículo y tipo con que se abre el diálogo. */
   valoresIniciales: Pick<MovimientoFormValues, 'insumoId' | 'tipo'>
   /** Registra el movimiento; si el servidor rechaza, debe lanzar el error para mostrarlo aquí. */
@@ -32,6 +39,7 @@ type MovimientoFormProps = {
  */
 export function MovimientoForm({
   articulos,
+  errorArticulos,
   valoresIniciales,
   onSubmit,
   onCancel,
@@ -51,10 +59,11 @@ export function MovimientoForm({
 
   const insumoId = useWatch({ control: form.control, name: 'insumoId' })
   const tipo = useWatch({ control: form.control, name: 'tipo' })
-  const { data: existencia } = useExistenciaArticulo(insumoId || null)
-  const articulo = articulos.find((a) => a.id === insumoId)
+  const saldo = useExistenciaArticulo(insumoId || null)
+  const existencia = saldo.data
+  const articulo = articulos?.find((a) => a.id === insumoId)
 
-  const articuloOptions: ComboboxOption[] = articulos.map((a) => ({
+  const articuloOptions: ComboboxOption[] = (articulos ?? []).map((a) => ({
     value: String(a.id),
     label: a.nombre,
   }))
@@ -70,6 +79,13 @@ export function MovimientoForm({
     try {
       await onSubmit(values)
     } catch (error) {
+      if (esResultadoIncierto(error)) {
+        // Repetirlo a ciegas duplicaría el movimiento y descuadraría el saldo (criterio 2).
+        form.setError('root.servidor', {
+          message: `No se pudo saber si la ${values.tipo === 'SALIDA' ? 'salida' : 'entrada'} se guardó. Cierre este formulario y compruebe en la tabla del artículo si aparece antes de registrarla otra vez.`,
+        })
+        return
+      }
       mostrarErrorServidor(error, form, CAMPOS)
     }
   }
@@ -89,17 +105,30 @@ export function MovimientoForm({
           onChange={(valor) =>
             form.setValue('insumoId', Number(valor), { shouldDirty: true, shouldValidate: isSubmitted })
           }
-          placeholder="Seleccione un artículo"
-          searchPlaceholder="Buscar artículo..."
+          // Sin la lista, el saldo dice qué artículo es el que ya venía elegido.
+          placeholder={existencia?.nombre ?? 'Seleccione un artículo'}
+          searchPlaceholder="Buscar artículo…"
           emptyText="No hay artículos con ese nombre. Créelo en Artículos de inventario."
+          disabled={articulos === undefined}
           aria-invalid={!!errors.insumoId}
+          aria-describedby={errors.insumoId ? 'movimiento-articulo-error' : undefined}
         />
         {existencia ? (
           <p className="text-xs text-muted-foreground">
             Saldo disponible: {existencia.stockActual} {articulo?.unidadMedida ?? ''}
           </p>
         ) : null}
-        {errors.insumoId && <p className="text-sm text-destructive">{errors.insumoId.message}</p>}
+        <ErrorCampo id="movimiento-articulo-error" mensaje={errors.insumoId?.message} />
+        {errorArticulos}
+        {/* Solo avisa: el servidor valida el saldo al guardar. */}
+        {saldo.isError && (
+          <ErrorCarga
+            error={saldo.error}
+            contexto="No se pudo consultar el saldo disponible"
+            onReintentar={() => void saldo.refetch()}
+            reintentando={saldo.isFetching}
+          />
+        )}
       </div>
 
       <div className="space-y-2">
@@ -114,7 +143,12 @@ export function MovimientoForm({
             onTipoChange?.(nuevo)
           }}
         >
-          <SelectTrigger id="movimiento-tipo" className="w-full" aria-invalid={!!errors.tipo}>
+          <SelectTrigger
+            id="movimiento-tipo"
+            className="w-full"
+            aria-invalid={!!errors.tipo}
+            aria-describedby={errors.tipo ? 'movimiento-tipo-error' : undefined}
+          >
             <SelectValue placeholder="Seleccione entrada o salida" />
           </SelectTrigger>
           <SelectContent>
@@ -122,7 +156,7 @@ export function MovimientoForm({
             <SelectItem value="SALIDA">Salida</SelectItem>
           </SelectContent>
         </Select>
-        {errors.tipo && <p className="text-sm text-destructive">{errors.tipo.message}</p>}
+        <ErrorCampo id="movimiento-tipo-error" mensaje={errors.tipo?.message} />
       </div>
 
       <div className="space-y-2">
@@ -135,9 +169,10 @@ export function MovimientoForm({
           min={1}
           step={1}
           aria-invalid={!!errors.cantidad}
+          aria-describedby={errors.cantidad ? 'movimiento-cantidad-error' : undefined}
           {...form.register('cantidad', { valueAsNumber: true })}
         />
-        {errors.cantidad && <p className="text-sm text-destructive">{errors.cantidad.message}</p>}
+        <ErrorCampo id="movimiento-cantidad-error" mensaje={errors.cantidad?.message} />
       </div>
 
       <div className="space-y-2">
@@ -147,10 +182,11 @@ export function MovimientoForm({
         <Textarea
           id="movimiento-motivo"
           aria-invalid={!!errors.motivo}
+          aria-describedby={errors.motivo ? 'movimiento-motivo-error' : undefined}
           {...form.register('motivo')}
           placeholder={tipo === 'SALIDA' ? 'Por ejemplo, Uso en dispensario' : 'Por ejemplo, Compra'}
         />
-        {errors.motivo && <p className="text-sm text-destructive">{errors.motivo.message}</p>}
+        <ErrorCampo id="movimiento-motivo-error" mensaje={errors.motivo?.message} />
       </div>
 
       {errors.root?.servidor?.message ? (

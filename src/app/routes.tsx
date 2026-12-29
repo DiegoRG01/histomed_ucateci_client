@@ -4,20 +4,28 @@ import { RoleGuard } from "@/app/routes/RoleGuard";
 import { HomeRedirect } from "@/app/routes/HomeRedirect";
 import { AppLayout } from "@/app/layout/AppLayout";
 import { LoginPage } from "@/features/auth/components/LoginPage";
+import { BitacoraPage } from "@/features/bitacora/components/BitacoraPage";
 import { TipoMedicamentoListPage } from "@/features/catalogos/components/TipoMedicamentoListPage";
 import { UnidadMedidaListPage } from "@/features/catalogos/components/UnidadMedidaListPage";
 import { UsuarioListPage } from "@/features/usuarios/components/UsuarioListPage";
+import { AlertasExistenciaPage } from "@/features/inventario/components/AlertasExistenciaPage";
 import { ArticuloInventarioListPage } from "@/features/inventario/components/ArticuloInventarioListPage";
 import { MovimientoInventarioListPage } from "@/features/inventario/components/MovimientoInventarioListPage";
-import { PlaceholderPage } from "@/components/PlaceholderPage";
 import { PaginaNoEncontrada } from "@/components/shared/PaginaNoEncontrada";
 import { DashboardPage } from "@/features/dashboard/components/DashboardPage";
+import { CronometrajePage } from "@/features/cronometraje/components/CronometrajePage";
+import { CampaniaListPage } from "@/features/donaciones/components/CampaniaListPage";
 import { HistoriaClinicaPage } from "@/features/estudiantes/components/HistoriaClinicaPage";
 import { CarnePage } from "@/features/estudiantes/components/CarnePage";
 import { EstudianteFormPage } from "@/features/estudiantes/components/EstudianteFormPage";
 import { EstudianteListPage } from "@/features/estudiantes/components/EstudianteListPage";
-
-const PROXIMAMENTE = "Este módulo estará disponible próximamente.";
+import { MiHistoriaPage } from "@/features/mi-historia/components/MiHistoriaPage";
+import { ReportesPage } from "@/features/reportes/components/ReportesPage";
+import { RequisicionListPage } from "@/features/requisiciones/components/RequisicionListPage";
+import { RegistrarVisitaPage } from "@/features/visitas/components/RegistrarVisitaPage";
+import { VisitaDetallePage } from "@/features/visitas/components/VisitaDetallePage";
+import { VisitaListPage } from "@/features/visitas/components/VisitaListPage";
+import { cronometrajeActivo } from "@/lib/cronometraje";
 
 /**
  * Todas las rutas del layout llevan RoleGuard con un permiso de PERMISOS (§3). Una ruta
@@ -48,10 +56,7 @@ export function AppRoutes() {
           path="/mi-historia"
           element={
             <RoleGuard permiso="miHistoria">
-              <PlaceholderPage
-                title="Mi historia clínica"
-                description="Su historia clínica estará disponible próximamente. Aquí podrá consultarla y actualizar sus contactos de emergencia."
-              />
+              <MiHistoriaPage />
             </RoleGuard>
           }
         />
@@ -99,15 +104,42 @@ export function AppRoutes() {
           path="/visitas"
           element={
             <RoleGuard permiso="visitas">
-              <PlaceholderPage title="Visitas" description={PROXIMAMENTE} />
+              <VisitaListPage />
             </RoleGuard>
           }
         />
         <Route
+          path="/visitas/nueva"
+          element={
+            <RoleGuard permiso="visitas">
+              <RegistrarVisitaPage />
+            </RoleGuard>
+          }
+        />
+        <Route
+          path="/visitas/:id"
+          element={
+            <RoleGuard permiso="visitas">
+              <VisitaDetallePage />
+            </RoleGuard>
+          }
+        />
+        {/* Instrumentación de la evaluación (§7): sin VITE_CRONOMETRAJE, la ruta no existe. */}
+        {cronometrajeActivo() && (
+          <Route
+            path="/cronometraje"
+            element={
+              <RoleGuard permiso="cronometraje">
+                <CronometrajePage />
+              </RoleGuard>
+            }
+          />
+        )}
+        <Route
           path="/donaciones"
           element={
             <RoleGuard permiso="donaciones">
-              <PlaceholderPage title="Campañas de donación" description={PROXIMAMENTE} />
+              <CampaniaListPage />
             </RoleGuard>
           }
         />
@@ -115,7 +147,7 @@ export function AppRoutes() {
           path="/requisiciones"
           element={
             <RoleGuard permiso="requisiciones">
-              <PlaceholderPage title="Requisiciones" description={PROXIMAMENTE} />
+              <RequisicionListPage />
             </RoleGuard>
           }
         />
@@ -123,7 +155,7 @@ export function AppRoutes() {
           path="/reportes"
           element={
             <RoleGuard permiso="reportes">
-              <PlaceholderPage title="Reportes" description={PROXIMAMENTE} />
+              <ReportesPage />
             </RoleGuard>
           }
         />
@@ -131,7 +163,7 @@ export function AppRoutes() {
           path="/auditoria"
           element={
             <RoleGuard permiso="bitacora">
-              <PlaceholderPage title="Bitácora de auditoría" description={PROXIMAMENTE} />
+              <BitacoraPage />
             </RoleGuard>
           }
         />
@@ -176,6 +208,14 @@ export function AppRoutes() {
           element={
             <RoleGuard permiso="inventarioGestionar">
               <MovimientoInventarioListPage />
+            </RoleGuard>
+          }
+        />
+        <Route
+          path="/inventario/alertas"
+          element={
+            <RoleGuard permiso="alertasExistenciaMinima">
+              <AlertasExistenciaPage />
             </RoleGuard>
           }
         />

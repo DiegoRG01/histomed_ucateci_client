@@ -4,11 +4,9 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePermiso } from '@/features/auth/hooks/usePermiso'
-import { StudentQuickSearch } from './StudentQuickSearch'
-import { TotalEstudiantesKpi } from './TotalEstudiantesKpi'
+import { BuscadorEstudiante } from '@/features/estudiantes/components/BuscadorEstudiante'
 import { AlertasExistenciaMinimaCard } from './AlertasExistenciaMinimaCard'
-import { GrupoSanguineoChart } from './GrupoSanguineoChart'
-import { VisitasPorCarreraChart } from './VisitasPorCarreraChart'
+import { ResumenReportesCard } from './ResumenReportesCard'
 
 type Acceso = { label: string; to: string }
 
@@ -40,37 +38,40 @@ function AccesosRapidos({ titulo, descripcion, accesos }: {
 /**
  * Inicio por rol (§3, D3, D-05). Cada widget se monta solo si el rol puede llamar a su
  * endpoint, para no generar denegaciones en la bitácora:
- * - Enfermería: búsqueda rápida de estudiantes (camino a la historia clínica) y total.
+ * - Enfermería: búsqueda rápida de estudiantes (camino a la historia clínica).
  * - Almacén: alertas de existencia mínima y accesos al inventario.
- * - Administración: reportes agregados y acceso a la gestión de usuarios; sin datos
- *   clínicos ni de inventario.
+ * - Administración: visitas de este mes y accesos a los reportes, la bitácora y los usuarios;
+ *   sin datos clínicos ni de inventario.
  */
 export function DashboardPage() {
   const verEstudiantes = usePermiso('estudiantesBuscarVer')
   const verAlertasExistencia = usePermiso('alertasExistenciaMinima')
   const gestionarInventario = usePermiso('inventarioGestionar')
   const verReportes = usePermiso('reportes')
+  const verBitacora = usePermiso('bitacora')
   const gestionarUsuarios = usePermiso('usuarios')
+  const accesosAdministracion: Acceso[] = [
+    ...(verReportes ? [{ label: 'Reportes mensuales', to: '/reportes' }] : []),
+    ...(verBitacora ? [{ label: 'Bitácora de auditoría', to: '/auditoria' }] : []),
+    ...(gestionarUsuarios ? [{ label: 'Gestionar usuarios', to: '/usuarios' }] : []),
+  ]
 
   return (
     <div className="space-y-6">
       <PageHeader title="Inicio" />
 
       {verEstudiantes && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle>Buscar estudiante</CardTitle>
-              <CardDescription>
-                Escriba el nombre o la matrícula y elija al estudiante para abrir su historia clínica.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <StudentQuickSearch />
-            </CardContent>
-          </Card>
-          <TotalEstudiantesKpi />
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Buscar estudiante</CardTitle>
+            <CardDescription>
+              Escriba el nombre o la matrícula y elija al estudiante para abrir su historia clínica.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <BuscadorEstudiante origen="inicio" autoFocus />
+          </CardContent>
+        </Card>
       )}
 
       {(verAlertasExistencia || gestionarInventario) && (
@@ -93,18 +94,13 @@ export function DashboardPage() {
         </div>
       )}
 
-      {verReportes && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <GrupoSanguineoChart />
-          <VisitasPorCarreraChart />
-        </div>
-      )}
+      {verReportes && <ResumenReportesCard />}
 
-      {gestionarUsuarios && (
+      {accesosAdministracion.length > 0 && (
         <AccesosRapidos
-          titulo="Usuarios"
-          descripcion="Cree las cuentas del personal y asigne a cada una su rol."
-          accesos={[{ label: 'Gestionar usuarios', to: '/usuarios' }]}
+          titulo="Administración"
+          descripcion="Consulte los reportes y la bitácora, y gestione las cuentas."
+          accesos={accesosAdministracion}
         />
       )}
     </div>

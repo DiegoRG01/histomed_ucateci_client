@@ -17,9 +17,12 @@ export type AuthUser = {
 export type AuthContextValue = {
   user: AuthUser | null
   isAuthenticated: boolean
+  /** En esta pestaña ya hubo una sesión desde que se abrió la dirección. Lo usa ProtectedRoute (ver retorno-login). */
+  huboSesion: boolean
   /** Minutos de inactividad antes del cierre (D-06), según el servidor. */
   inactividadMinutos: number
-  setSession: (response: LoginResponse) => void
+  /** Abre la sesión y devuelve quién entró. */
+  setSession: (response: LoginResponse) => AuthUser | null
   /**
    * Cierra la sesión: avisa al servidor (mejor esfuerzo), borra el token y la caché de consultas y
    * guarda el motivo para la página de inicio de sesión (CA-05).

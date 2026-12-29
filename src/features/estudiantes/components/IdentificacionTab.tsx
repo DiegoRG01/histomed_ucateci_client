@@ -103,6 +103,8 @@ export function IdentificacionTab({
           id: estudiante.id,
           body,
         });
+        // Si falla la relectura, la pantalla muestra lo que el servidor confirmó y no lo anterior.
+        queryClient.setQueryData(CLAVES_ESTUDIANTE.estudiante(updated.id), updated);
         toast.success("Identificación del estudiante actualizada");
         form.reset(resetValuesFrom(updated));
         onGuardado(updated);
@@ -145,7 +147,8 @@ export function IdentificacionTab({
       form={form}
       onSubmit={onSubmit}
       onCancel={volver}
-      isPending={createMutation.isPending || updateMutation.isPending}
+      // Ya registrado, el botón no vuelve a activarse mientras se abre la página de edición.
+      isPending={createMutation.isPending || createMutation.isSuccess || updateMutation.isPending}
       fechaMaxima={ultimaFechaNacimientoIso()}
     />
   );

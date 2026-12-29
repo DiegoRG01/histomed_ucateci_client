@@ -9,7 +9,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog'
+import { ErrorCarga } from '@/components/shared/ErrorCarga'
 import { getErrorMessage, mapApiErrorToForm } from '@/lib/form-errors'
+import { textoListaVacia } from '@/lib/lista-vacia'
 import {
   useAgregarContactoEmergencia,
   useContactosEstudiante,
@@ -19,6 +21,11 @@ import type { ContactoEstudianteResponse } from '../types'
 import { ContactoForm, type ContactoFormValues } from './ContactoForm'
 
 const CAMPOS = ['nombre', 'telefono', 'email', 'parentesco', 'esPrincipal'] as const
+
+/** El mismo texto con que el servidor rechaza un teléfono repetido en la historia. */
+const TELEFONO_REPETIDO =
+  'Este estudiante ya tiene un contacto de emergencia con ese teléfono. Edítelo en lugar de ' +
+  'agregarlo de nuevo, o escriba otro teléfono.'
 
 const FORM_DEFAULT_VALUES: ContactoFormValues = {
   nombre: '',
@@ -38,7 +45,7 @@ type ContactosSectionProps = {
  */
 export function ContactosSection({ estudianteId }: ContactosSectionProps) {
   const contactosHooks = useContactosEstudiante(estudianteId)
-  const { data, isLoading } = contactosHooks.useList()
+  const { data, isPending, isError, error, refetch, isFetching } = contactosHooks.useList()
   const agregarMutation = useAgregarContactoEmergencia(estudianteId)
   const updateMutation = contactosHooks.useUpdate()
   const removeMutation = contactosHooks.useRemove()
@@ -89,6 +96,11 @@ export function ContactosSection({ estudianteId }: ContactosSectionProps) {
         })
         toast.success('Contacto de emergencia actualizado')
       } else {
+        // Se avisa antes de la primera llamada: si no, el contacto quedaría guardado sin historia.
+        if (contactos.some((c) => c.contactoTelefono.trim() === values.telefono.trim())) {
+          form.setError('telefono', { message: TELEFONO_REPETIDO }, { shouldFocus: true })
+          return
+        }
         await agregarMutation.mutateAsync({
           nombre: values.nombre,
           telefono: values.telefono,
@@ -115,63 +127,76 @@ export function ContactosSection({ estudianteId }: ContactosSectionProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <ContactoForm
-          form={form}
-          onSubmit={onSubmit}
-          onCancel={cancelEdit}
-          isPending={agregarMutation.isPending || updateMutation.isPending}
-          mode={editing ? 'editar' : 'crear'}
-        />
+        {isError && (
+          <ErrorCarga
+            error={error}
+            contexto="No se pudieron cargar los contactos de emergencia"
+            onReintentar={() => void refetch()}
+            reintentando={isFetching}
+          />
+        )}
+        {/* Si falló y no hay lista, no se sabe qué está registrado: no se ofrece agregar. */}
+        {(isPending || data !== undefined) && (
+          <>
+            <ContactoForm
+              form={form}
+              onSubmit={onSubmit}
+              onCancel={cancelEdit}
+              isPending={agregarMutation.isPending || updateMutation.isPending}
+              mode={editing ? 'editar' : 'crear'}
+            />
 
-        <DataTable
-          columns={columns}
-          data={contactos}
-          isLoading={isLoading}
-          emptyMessage="Sin contactos de emergencia. Agregue al menos uno."
-          rowActions={(row) => (
-            <div className="flex gap-1">
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Editar el contacto ${row.contactoNombre}`}
-                onClick={() => {
-                  setEditing(row)
-                  form.reset({
-                    nombre: row.contactoNombre,
-                    telefono: row.contactoTelefono,
-                    email: row.contactoEmail ?? '',
-                    parentesco: row.parentesco ?? '',
-                    esPrincipal: row.esPrincipal,
-                  })
-                }}
-              >
-                <PencilIcon />
-              </Button>
-              <ConfirmDeleteDialog
-                trigger={
-                  <Button variant="ghost" size="icon-xs" aria-label={`Eliminar el contacto ${row.contactoNombre}`}>
-                    <Trash2Icon />
+            <DataTable
+              columns={columns}
+              data={contactos}
+              isLoading={isPending}
+              emptyMessage={textoListaVacia({ isFetching, isError }, 'Sin contactos de emergencia. Agregue al menos uno.')}
+              rowActions={(row) => (
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Editar el contacto ${row.contactoNombre}`}
+                    onClick={() => {
+                      setEditing(row)
+                      form.reset({
+                        nombre: row.contactoNombre,
+                        telefono: row.contactoTelefono,
+                        email: row.contactoEmail ?? '',
+                        parentesco: row.parentesco ?? '',
+                        esPrincipal: row.esPrincipal,
+                      })
+                    }}
+                  >
+                    <PencilIcon />
                   </Button>
-                }
-                title="Eliminar contacto de emergencia"
-                description={`¿Desea quitar a «${row.contactoNombre}» de los contactos de emergencia del estudiante?`}
-                onConfirm={() =>
-                  removeMutation.mutate(row.id, {
-                    onSuccess: () => {
-                      if (editing?.id === row.id) cancelEdit()
-                      toast.success('Contacto de emergencia eliminado')
-                    },
-                    onError: (error) =>
-                      toast.error(getErrorMessage(error, 'No se pudo eliminar el contacto de emergencia')),
-                  })
-                }
-                isPending={removeMutation.isPending}
-                confirmLabel="Eliminar"
-                pendingLabel="Eliminando..."
-              />
-            </div>
-          )}
-        />
+                  <ConfirmDeleteDialog
+                    trigger={
+                      <Button variant="ghost" size="icon-xs" aria-label={`Eliminar el contacto ${row.contactoNombre}`}>
+                        <Trash2Icon />
+                      </Button>
+                    }
+                    title="Eliminar contacto de emergencia"
+                    description={`¿Desea quitar a «${row.contactoNombre}» de los contactos de emergencia del estudiante?`}
+                    onConfirm={() =>
+                      removeMutation.mutate(row.id, {
+                        onSuccess: () => {
+                          if (editing?.id === row.id) cancelEdit()
+                          toast.success('Contacto de emergencia eliminado')
+                        },
+                        onError: (error) =>
+                          toast.error(getErrorMessage(error, 'No se pudo eliminar el contacto de emergencia')),
+                      })
+                    }
+                    isPending={removeMutation.isPending}
+                    confirmLabel="Eliminar"
+                    pendingLabel="Eliminando…"
+                  />
+                </div>
+              )}
+            />
+          </>
+        )}
       </CardContent>
     </Card>
   )

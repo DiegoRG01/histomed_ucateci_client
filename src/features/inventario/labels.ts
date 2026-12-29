@@ -1,4 +1,4 @@
-import type { TipoInsumo, TipoMovimiento } from './types'
+import type { EstadoAlertaExistencia, TipoInsumo, TipoMovimiento } from './types'
 
 /** Etiquetas del glosario §12 (C4): nunca se muestran los códigos del backend. */
 export const TIPO_MOVIMIENTO_LABELS: Record<TipoMovimiento, string> = {
@@ -14,13 +14,12 @@ export const TIPO_ARTICULO_LABELS: Record<TipoInsumo, string> = {
   INSUMO: 'Material',
 }
 
-export function esEntrada(tipo: TipoMovimiento): boolean {
-  return tipo === 'ENTRADA'
+export const ESTADO_ALERTA_LABELS: Record<EstadoAlertaExistencia, string> = {
+  PENDIENTE: 'Pendiente',
+  ATENDIDA: 'Atendida',
+  RESUELTA: 'Resuelta',
 }
 
-/** Fecha y hora local del dispensario a partir de un Instant ISO-8601. */
-export function formatFechaHora(iso: string): string {
-  const fecha = new Date(iso)
-  if (Number.isNaN(fecha.getTime())) return iso
-  return fecha.toLocaleString('es-DO', { dateStyle: 'short', timeStyle: 'short' })
+export function esEntrada(tipo: TipoMovimiento): boolean {
+  return tipo === 'ENTRADA'
 }

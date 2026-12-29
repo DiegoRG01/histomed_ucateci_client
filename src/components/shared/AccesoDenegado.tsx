@@ -7,8 +7,8 @@ import { MensajePagina } from "./MensajePagina"
 
 /**
  * Se muestra en el lugar de la página cuando el rol no tiene permiso. No redirige, así
- * que no puede producir un bucle, y la página prohibida no llega a montarse (no hace
- * peticiones a la API).
+ * que no puede producir un bucle, y la página prohibida no llega a montarse. Quien hace la
+ * única petición, para que el servidor registre el intento, es RoleGuard.
  */
 function AccesoDenegado() {
   const { user } = useAuth()

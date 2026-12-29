@@ -3,6 +3,7 @@ import {
   House,
   GraduationCap,
   Eye,
+  FileHeart,
   Heart,
   Package,
   ClipboardList,
@@ -10,20 +11,19 @@ import {
   Users,
   LayoutGrid,
   Shield,
+  Timer,
 } from 'lucide-react'
 import type { Permiso } from '@/app/permissions'
+import { cronometrajeActivo } from '@/lib/cronometraje'
 
 /**
  * Menú por rol (D3). Cada entrada declara el permiso de PERMISOS que la habilita; NavMain
- * filtra con puede(). `proximamente` marca los módulos que hoy solo son un marcador de
- * posición: se muestran únicamente al rol dueño del módulo, con la etiqueta «Próximamente».
- * La página de aterrizaje del estudiante (/mi-historia) no tiene entrada en el menú.
+ * filtra con puede().
  */
 export type NavChildItem = {
   label: string
   path: string
   permiso: Permiso
-  proximamente?: boolean
 }
 
 export type NavItem = {
@@ -32,7 +32,6 @@ export type NavItem = {
   icon: LucideIcon
   /** Obligatorio en las hojas; un grupo es visible si alguno de sus hijos lo es. */
   permiso?: Permiso
-  proximamente?: boolean
   children?: NavChildItem[]
 }
 
@@ -43,6 +42,10 @@ export type NavSection = {
 
 export const navSections: NavSection[] = [
   {
+    label: 'Mi historia',
+    items: [{ label: 'Mi historia clínica', path: '/mi-historia', icon: FileHeart, permiso: 'miHistoria' }],
+  },
+  {
     label: 'Principal',
     items: [{ label: 'Inicio', path: '/inicio', icon: House, permiso: 'inicio' }],
   },
@@ -50,14 +53,19 @@ export const navSections: NavSection[] = [
     label: 'Clínico',
     items: [
       { label: 'Estudiantes', path: '/estudiantes', icon: GraduationCap, permiso: 'estudiantesBuscarVer' },
-      { label: 'Visitas', path: '/visitas', icon: Eye, permiso: 'visitas', proximamente: true },
-      {
-        label: 'Campañas de donación',
-        path: '/donaciones',
-        icon: Heart,
-        permiso: 'donaciones',
-        proximamente: true,
-      },
+      { label: 'Visitas', path: '/visitas', icon: Eye, permiso: 'visitas' },
+      { label: 'Campañas de donación', path: '/donaciones', icon: Heart, permiso: 'donaciones' },
+      // Solo en la compilación de la evaluación (LINEAMIENTOS §7, punto 1).
+      ...(cronometrajeActivo()
+        ? [
+            {
+              label: 'Cronometraje',
+              path: '/cronometraje',
+              icon: Timer,
+              permiso: 'cronometraje' as const,
+            },
+          ]
+        : []),
     ],
   },
   {
@@ -69,37 +77,30 @@ export const navSections: NavSection[] = [
         children: [
           { label: 'Artículos de inventario', path: '/inventario/articulos', permiso: 'inventarioGestionar' },
           { label: 'Entradas y salidas', path: '/inventario/movimientos', permiso: 'inventarioGestionar' },
+          {
+            label: 'Alertas de existencia mínima',
+            path: '/inventario/alertas',
+            permiso: 'alertasExistenciaMinima',
+          },
         ],
       },
       {
         label: 'Catálogos',
         icon: LayoutGrid,
         children: [
-          { label: 'Tipos de medicamento', path: '/catalogos/tipos-medicamento', permiso: 'catalogosInventario' },
+          { label: 'Grupos terapéuticos', path: '/catalogos/tipos-medicamento', permiso: 'catalogosInventario' },
           { label: 'Unidades de medida', path: '/catalogos/unidades-medida', permiso: 'catalogosInventario' },
         ],
       },
-      {
-        label: 'Requisiciones',
-        path: '/requisiciones',
-        icon: ClipboardList,
-        permiso: 'requisiciones',
-        proximamente: true,
-      },
+      { label: 'Requisiciones', path: '/requisiciones', icon: ClipboardList, permiso: 'requisiciones' },
     ],
   },
   {
     label: 'Administración',
     items: [
-      { label: 'Reportes', path: '/reportes', icon: BarChart3, permiso: 'reportes', proximamente: true },
+      { label: 'Reportes', path: '/reportes', icon: BarChart3, permiso: 'reportes' },
       { label: 'Usuarios', path: '/usuarios', icon: Users, permiso: 'usuarios' },
-      {
-        label: 'Bitácora de auditoría',
-        path: '/auditoria',
-        icon: Shield,
-        permiso: 'bitacora',
-        proximamente: true,
-      },
+      { label: 'Bitácora de auditoría', path: '/auditoria', icon: Shield, permiso: 'bitacora' },
     ],
   },
 ]

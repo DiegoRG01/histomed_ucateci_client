@@ -9,8 +9,8 @@ export type ContactoFormValues = {
 }
 
 /**
- * Validación del contacto de emergencia. No menciona a enfermería: el mismo formulario servirá
- * cuando el estudiante actualice sus contactos (RF-10, diferido).
+ * Validación del contacto de emergencia. No menciona a enfermería: el estudiante usa el mismo
+ * formulario para actualizar sus contactos en /mi-historia (RF-10).
  */
 export const contactoSchema = z.object({
   nombre: z

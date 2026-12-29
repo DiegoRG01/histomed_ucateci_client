@@ -5,7 +5,9 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { useListaConTeclado } from '@/hooks/use-lista-con-teclado'
 import { getErrorMessage } from '@/lib/form-errors'
+import { cn } from '@/lib/utils'
 import { useEstudiantesVinculables } from '../hooks/useUsuarios'
 import type { EstudianteVinculable } from '../types'
 
@@ -36,10 +38,11 @@ export function EstudianteVinculableSelect({
 }: EstudianteVinculableSelectProps) {
   const idPropio = useId()
   const inputId = id ?? idPropio
-  const listboxId = `${inputId}-resultados`
   const [filtro, setFiltro] = useState('')
   const [filtroDiferido, setFiltroDiferido] = useState('')
   const [open, setOpen] = useState(false)
+  /** Al elegir o cambiar, el campo y el botón se sustituyen: sin esto, el foco del teclado se pierde. */
+  const [moverFoco, setMoverFoco] = useState(false)
 
   useEffect(() => {
     const timeout = setTimeout(() => setFiltroDiferido(filtro.trim()), 300)
@@ -48,7 +51,8 @@ export function EstudianteVinculableSelect({
 
   const { data, isLoading, isFetching, isError, error, refetch } =
     useEstudiantesVinculables(filtroDiferido)
-  const resultados = data ?? []
+  // Con error no se ve la lista: tampoco se puede marcar a nadie de una respuesta anterior.
+  const resultados = isError ? [] : (data ?? [])
 
   function seleccionar(estudiante: EstudianteVinculable) {
     onChange({
@@ -58,7 +62,19 @@ export function EstudianteVinculableSelect({
     })
     setOpen(false)
     setFiltro('')
+    setMoverFoco(true)
   }
+
+  const lista = useListaConTeclado({
+    id: inputId,
+    opciones: resultados,
+    abierta: open,
+    // Durante la pausa al escribir siguen a la vista los resultados del texto anterior.
+    vigente: filtro.trim() === filtroDiferido,
+    elegible: (e) => !e.tieneCuenta || e.id === estudiantePropioId,
+    onElegir: seleccionar,
+    onAbrir: () => setOpen(true),
+  })
 
   if (value) {
     return (
@@ -75,7 +91,11 @@ export function EstudianteVinculableSelect({
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => onChange(null)}
+          onClick={() => {
+            setMoverFoco(true)
+            onChange(null)
+          }}
+          autoFocus={moverFoco}
           aria-label="Cambiar el estudiante vinculado"
         >
           <XIcon className="size-4" />
@@ -91,6 +111,7 @@ export function EstudianteVinculableSelect({
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            {...lista.propsCampo}
             id={inputId}
             value={filtro}
             onChange={(e) => {
@@ -101,10 +122,7 @@ export function EstudianteVinculableSelect({
             placeholder="Busque por nombre o matrícula"
             className="pl-9"
             autoComplete="off"
-            role="combobox"
-            aria-expanded={open}
-            aria-autocomplete="list"
-            aria-controls={resultados.length > 0 ? listboxId : undefined}
+            autoFocus={moverFoco}
             aria-invalid={invalid}
             aria-describedby={describedBy}
           />
@@ -147,27 +165,29 @@ export function EstudianteVinculableSelect({
           </p>
         ) : (
           <ul
-            id={listboxId}
+            id={lista.idLista}
             role="listbox"
             aria-label="Estudiantes encontrados"
             className="max-h-64 overflow-auto p-1"
           >
-            {resultados.map((estudiante) => {
+            {resultados.map((estudiante, i) => {
               const ocupado = !!estudiante.tieneCuenta && estudiante.id !== estudiantePropioId
               return (
-                <li key={estudiante.id} role="option" aria-selected={false} aria-disabled={ocupado}>
-                  <button
-                    type="button"
-                    disabled={ocupado}
-                    onClick={() => seleccionar(estudiante)}
-                    className="flex w-full flex-col items-start rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
-                  >
-                    <span className="text-sm font-medium">{estudiante.nombreCompleto}</span>
-                    <span className="text-xs text-muted-foreground">
-                      Matrícula {estudiante.matricula}
-                      {ocupado ? ' · Ya tiene una cuenta; edite la existente.' : ''}
-                    </span>
-                  </button>
+                <li
+                  key={estudiante.id}
+                  {...lista.propsOpcion(i)}
+                  onClick={ocupado ? undefined : () => seleccionar(estudiante)}
+                  className={cn(
+                    'flex flex-col items-start rounded-md px-3 py-2',
+                    ocupado ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-accent',
+                    i === lista.indice && 'bg-primary/10 ring-2 ring-primary ring-inset',
+                  )}
+                >
+                  <span className="text-sm font-medium">{estudiante.nombreCompleto}</span>
+                  <span className="text-xs text-muted-foreground">
+                    Matrícula {estudiante.matricula}
+                    {ocupado ? ' · Ya tiene una cuenta; edite la existente.' : ''}
+                  </span>
                 </li>
               )
             })}

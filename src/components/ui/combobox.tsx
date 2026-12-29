@@ -21,6 +21,21 @@ export type ComboboxOption = {
   disabled?: boolean
 }
 
+function sinTildes(texto: string) {
+  return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
+}
+
+/**
+ * Todas las palabras escritas deben aparecer, con o sin tilde. El filtro de cmdk acepta letras sueltas («amox»
+ * ofrecería «Dexametasona») y no encuentra «Ácido» si se escribe «acido». Primero van los que coinciden en el nombre.
+ */
+function filtrar(_valor: string, busqueda: string, [nombre = "", ...otras]: string[] = []) {
+  const palabras = sinTildes(busqueda).split(/\s+/).filter(Boolean)
+  const contiene = (texto: string) => palabras.every((palabra) => texto.includes(palabra))
+  if (contiene(sinTildes(nombre))) return 1
+  return contiene(sinTildes([nombre, ...otras].join(" "))) ? 0.5 : 0
+}
+
 type ComboboxProps = {
   options: ComboboxOption[]
   value: string
@@ -80,8 +95,8 @@ function Combobox({
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popper-anchor-width)] p-0">
-        <Command>
-          <CommandInput placeholder={searchPlaceholder ?? "Buscar..."} />
+        <Command filter={filtrar}>
+          <CommandInput placeholder={searchPlaceholder ?? "Buscar…"} />
           <CommandList>
             <CommandEmpty>{emptyText ?? "Sin resultados."}</CommandEmpty>
             <CommandGroup>

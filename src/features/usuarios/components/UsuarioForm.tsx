@@ -99,6 +99,13 @@ export function UsuarioForm({
   const usernameBloqueado = esEdicion || esEstudiante
   const errorGeneral = form.formState.errors.root?.servidor?.message
 
+  /** Al soltar al estudiante, el nombre que se copió de él no puede quedar en la cuenta de otra persona. */
+  function borrarNombreCopiado() {
+    if (estudiante && form.getValues('nombreCompleto').trim() === estudiante.nombreCompleto.trim()) {
+      form.setValue('nombreCompleto', '', { shouldDirty: true })
+    }
+  }
+
   function cambiarRol(nuevo: string) {
     const validar = form.formState.isSubmitted
     form.setValue('rol', nuevo, { shouldDirty: true, shouldValidate: validar })
@@ -106,19 +113,26 @@ export function UsuarioForm({
       // Solo las cuentas ESTUDIANTE llevan vínculo (D-07).
       setEstudiante(null)
       form.setValue('estudianteId', null, { shouldDirty: true })
-      if (!esEdicion) form.setValue('username', '', { shouldDirty: true })
+      if (!esEdicion) {
+        form.setValue('username', '', { shouldDirty: true })
+        borrarNombreCopiado()
+      }
     }
     if (validar) void form.trigger(['username', 'estudianteId'])
   }
 
   function cambiarEstudiante(seleccion: EstudianteSeleccionado | null) {
     const validar = form.formState.isSubmitted
+    borrarNombreCopiado()
     setEstudiante(seleccion)
     form.setValue('estudianteId', seleccion?.id ?? null, {
       shouldDirty: true,
       shouldValidate: validar,
     })
-    if (!seleccion) return
+    if (!seleccion) {
+      if (!esEdicion) form.setValue('username', '', { shouldDirty: true })
+      return
+    }
     if (!esEdicion) {
       // D-07: el nombre de usuario del estudiante es su matrícula (el backend también lo exige).
       form.setValue('username', seleccion.matricula, { shouldDirty: true, shouldValidate: validar })

@@ -9,8 +9,11 @@ export const CLAVES_INVENTARIO = {
   existencia: (insumoId: number) => ['insumos', insumoId, 'existencia'] as const,
   medicamentos: ['medicamentos'] as const,
   listaMedicamentos: ['medicamentos', 'list'] as const,
+  listaPrincipiosActivos: ['principios-activos', 'list'] as const,
   movimientos: ['movimientos'] as const,
   movimientosArticulo: (insumoId: number) => ['movimientos', 'articulo', insumoId] as const,
-  /** La consulta vive en el Inicio de almacén (CDASH-02). */
-  alertasExistenciaMinima: ['dashboard', 'alertas-existencia-minima'] as const,
+  /** Prefijo de las alertas de existencia mínima; un movimiento lo invalida entero. */
+  alertasExistenciaMinima: ['alertas-existencia-minima'] as const,
+  alertasAbiertas: ['alertas-existencia-minima', 'abiertas'] as const,
+  alertasResueltas: ['alertas-existencia-minima', 'resueltas'] as const,
 }

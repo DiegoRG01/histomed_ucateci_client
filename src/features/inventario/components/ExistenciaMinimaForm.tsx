@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { ErrorCampo } from '@/components/shared/ErrorCampo'
 import { LeyendaObligatorios } from '@/components/shared/LeyendaObligatorios'
 import { mostrarErrorServidor } from '../form-utils'
 import {
@@ -59,12 +60,11 @@ export function ExistenciaMinimaForm({ articulo, onSubmit, onCancel }: Existenci
           step={1}
           autoFocus
           aria-invalid={!!errors.stockMinimo}
+          aria-describedby={errors.stockMinimo ? 'existencia-minima-error' : undefined}
           {...form.register('stockMinimo', { valueAsNumber: true })}
         />
         <p className="text-xs text-muted-foreground">{EXISTENCIA_MINIMA_AYUDA}</p>
-        {errors.stockMinimo && (
-          <p className="text-sm text-destructive">{errors.stockMinimo.message}</p>
-        )}
+        <ErrorCampo id="existencia-minima-error" mensaje={errors.stockMinimo?.message} />
       </div>
 
       {errors.root?.servidor?.message ? (

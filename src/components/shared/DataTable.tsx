@@ -14,12 +14,24 @@ type Column<T> = {
   cell: (row: T) => ReactNode
 }
 
+/** En una pantalla estrecha la tabla se desplaza de lado: las acciones siguen a la vista, a la derecha. */
+const ACCIONES_FIJAS = "max-md:sticky max-md:right-0 max-md:bg-background"
+
 type DataTableProps<T> = {
   columns: Column<T>[]
   data: T[]
   isLoading?: boolean
   emptyMessage?: string
   rowActions?: (row: T) => ReactNode
+}
+
+/**
+ * Por el id del registro, no por su posición: si la lista cambia con una ventana de la fila abierta (p. ej. «Eliminar»),
+ * esa ventana no puede pasar a ser de otro registro.
+ */
+function claveDeFila(row: unknown, indice: number): string | number {
+  const id = (row as { id?: unknown } | null)?.id
+  return typeof id === "number" || typeof id === "string" ? id : indice
 }
 
 function DataTable<T>({
@@ -29,8 +41,8 @@ function DataTable<T>({
   emptyMessage = "No hay registros",
   rowActions,
 }: DataTableProps<T>) {
-  const allColumns = rowActions
-    ? [...columns, { header: "Acciones", cell: rowActions }]
+  const allColumns: (Column<T> & { className?: string })[] = rowActions
+    ? [...columns, { header: "Acciones", cell: rowActions, className: ACCIONES_FIJAS }]
     : columns
 
   if (isLoading) {
@@ -39,7 +51,7 @@ function DataTable<T>({
         <TableHeader>
           <TableRow>
             {allColumns.map((col) => (
-              <TableHead key={col.header}>{col.header}</TableHead>
+              <TableHead key={col.header} className={col.className}>{col.header}</TableHead>
             ))}
           </TableRow>
         </TableHeader>
@@ -63,7 +75,7 @@ function DataTable<T>({
       <TableHeader>
         <TableRow>
           {allColumns.map((col) => (
-            <TableHead key={col.header}>{col.header}</TableHead>
+            <TableHead key={col.header} className={col.className}>{col.header}</TableHead>
           ))}
         </TableRow>
       </TableHeader>
@@ -79,9 +91,9 @@ function DataTable<T>({
           </TableRow>
         ) : (
           data.map((row, rowIndex) => (
-            <TableRow key={rowIndex}>
+            <TableRow key={claveDeFila(row, rowIndex)}>
               {allColumns.map((col) => (
-                <TableCell key={col.header}>{col.cell(row)}</TableCell>
+                <TableCell key={col.header} className={col.className}>{col.cell(row)}</TableCell>
               ))}
             </TableRow>
           ))

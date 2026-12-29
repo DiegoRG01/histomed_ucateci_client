@@ -1,7 +1,8 @@
 import axios, { AxiosHeaders, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { getToken, clearToken } from './auth-token'
+import { cuentaActual, getToken, clearToken } from './auth-token'
 import { decodeJwt, isExpired } from './jwt'
 import type { MotivoCierre } from './sesion'
+import type { AlertaClinica } from '@/types/alerta-clinica'
 
 export type ApiError = {
   timestamp: string
@@ -11,26 +12,36 @@ export type ApiError = {
   path: string
   fieldErrors?: { field: string; message: string; rejectedValue: unknown }[]
   /**
-   * Código estable del servidor. Hoy solo lo traen los 401 de sesión (SEC-07): SIN_SESION,
-   * TOKEN_CADUCADO, SESION_MAXIMA_EXCEDIDA, SESION_REVOCADA, TOKEN_INVALIDO, USUARIO_INEXISTENTE o
-   * CUENTA_DESACTIVADA.
+   * Código estable del servidor. Lo traen los 401 de sesión (SEC-07): SIN_SESION, TOKEN_CADUCADO,
+   * SESION_MAXIMA_EXCEDIDA, SESION_REVOCADA, TOKEN_INVALIDO, USUARIO_INEXISTENTE o CUENTA_DESACTIVADA;
+   * y las alertas clínicas (RF-06): el 409 ALERTA_CLINICA y el 400 MOTIVO_REQUERIDO.
    */
   codigo?: string
+  /** Solo con ALERTA_CLINICA: todas las alertas vigentes. */
+  alertas?: AlertaClinica[]
+  /** Solo con status 0: se agotó TIEMPO_MAXIMO_MS. No se reintenta (AppProviders). */
+  tiempoAgotado?: true
 }
 
 /** Textos del cliente para errores sin cuerpo útil del servidor (RNF-08: dicen cómo corregir). */
 export const MENSAJES_ERROR = {
-  red: 'No se pudo conectar con el servidor. Revise su conexión a la red e intente de nuevo; si el problema continúa, avise al administrador del sistema.',
-  servidor: 'Ocurrió un error en el servidor. Intente de nuevo en unos minutos; si se repite, avise al administrador del sistema.',
+  red: 'No se pudo conectar con el servidor. Revise su conexión a la red e intente de nuevo; si el problema continúa, avise a la persona encargada del sistema.',
+  /** Un guardado que agotó el tiempo: quizá sí se guardó y repetirlo lo duplicaría. */
+  sinConfirmar:
+    'El servidor tardó demasiado en responder y no se sabe si el cambio se guardó. Compruébelo antes de repetirlo; si el problema continúa, avise a la persona encargada del sistema.',
+  servidor: 'Ocurrió un error en el servidor. Intente de nuevo en unos minutos; si se repite, avise a la persona encargada del sistema.',
   prohibido: 'Su rol no permite esta acción. Si la necesita para su trabajo, pida a administración que revise su rol.',
   sesion: 'Su sesión terminó. Inicie sesión de nuevo para continuar.',
   credenciales:
     'Usuario o contraseña incorrectos. Revise ambos campos y que Bloq Mayús esté desactivado, y vuelva a intentarlo.',
 } as const
 
-const baseURL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1'
+/** La API está en la misma dirección que el cliente: Vite reenvía /api (vite.config.ts, D-14). */
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+/** Sin respuesta en este tiempo, el error llega como status 0, no se reintenta y la pantalla lo dice (RNF-08). */
+const TIEMPO_MAXIMO_MS = 15_000
 
-export const apiClient = axios.create({ baseURL })
+export const apiClient = axios.create({ baseURL, timeout: TIEMPO_MAXIMO_MS })
 
 export const RUTAS_AUTH = {
   login: '/auth/login',
@@ -73,6 +84,31 @@ function esRuta(config: InternalAxiosRequestConfig | undefined, ruta: string): b
   return rutaDe(config).endsWith(ruta)
 }
 
+function tokenEnviado(config: InternalAxiosRequestConfig | undefined): string {
+  const cabecera = AxiosHeaders.from(config?.headers ?? {}).get('Authorization')
+  return typeof cabecera === 'string' ? cabecera.replace(/^Bearer\s+/i, '') : ''
+}
+
+/** Quien envió la petición cerró la sesión y en este navegador ya entró otra persona. */
+function esDeOtraCuenta(config: InternalAxiosRequestConfig | undefined): boolean {
+  const token = tokenEnviado(config)
+  const remitente = token ? decodeJwt(token)?.sub : null
+  const actual = cuentaActual()
+  return !!remitente && !!actual && remitente !== actual
+}
+
+/**
+ * La respuesta no es de quien usa ahora el navegador: no se le muestra, no se guarda en su sesión y no lanza la siguiente
+ * llamada de una acción en varios pasos, que saldría (y quedaría en la bitácora) a su nombre. La promesa no termina, así que
+ * tampoco sale un aviso; AuthProvider ya vació la caché de quien la esperaba. Las rutas de sesión sí la rechazan:
+ * AuthProvider espera su final.
+ */
+function descartar(config: InternalAxiosRequestConfig | undefined): Promise<never> {
+  return Object.values(RUTAS_AUTH).some((ruta) => esRuta(config, ruta))
+    ? Promise.reject(new axios.CanceledError('La sesión cambió'))
+    : new Promise<never>(() => undefined)
+}
+
 /** Códigos de 401 del servidor (SEC-07) que indican una sesión vencida y no revocada. */
 const CODIGOS_SESION_VENCIDA = new Set(['SIN_SESION', 'TOKEN_CADUCADO', 'SESION_MAXIMA_EXCEDIDA'])
 /** Códigos de 401 del servidor que indican que la sesión se revocó o la cuenta cambió. */
@@ -93,12 +129,19 @@ function motivoDel401(config: InternalAxiosRequestConfig | undefined, codigo?: s
   if (codigo && CODIGOS_SESION_VENCIDA.has(codigo)) return 'expirada'
   if (codigo && CODIGOS_SESION_REVOCADA.has(codigo)) return 'revocada'
   if (esRuta(config, RUTAS_AUTH.renovar)) return 'expirada'
-  const cabecera = AxiosHeaders.from(config?.headers ?? {}).get('Authorization')
-  const token = typeof cabecera === 'string' ? cabecera.replace(/^Bearer\s+/i, '') : ''
+  const token = tokenEnviado(config)
   if (!token) return 'expirada'
   const claims = decodeJwt(token)
   if (!claims || isExpired(claims)) return 'expirada'
   return 'revocada'
+}
+
+function agotoElTiempo(error: AxiosError): boolean {
+  return error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+}
+
+function esLectura(error: AxiosError): boolean {
+  return (error.config?.method ?? 'get').toLowerCase() === 'get'
 }
 
 function normalizar(error: AxiosError): ApiError {
@@ -109,7 +152,15 @@ function normalizar(error: AxiosError): ApiError {
   }
   const response = error.response
   if (!response) {
-    return { ...base, status: 0, error: 'Sin conexión', message: MENSAJES_ERROR.red }
+    const tiempoAgotado = agotoElTiempo(error)
+    return {
+      ...base,
+      status: 0,
+      error: 'Sin conexión',
+      // Si la petición cambiaba datos, el servidor pudo guardarlos igualmente.
+      message: tiempoAgotado && !esLectura(error) ? MENSAJES_ERROR.sinConfirmar : MENSAJES_ERROR.red,
+      ...(tiempoAgotado ? { tiempoAgotado } : {}),
+    }
   }
   const data = response.data
   const status = response.status
@@ -142,13 +193,15 @@ function normalizar(error: AxiosError): ApiError {
  * - 401 fuera del login y del logout: borra el token y avisa a AuthProvider con el motivo.
  * - 403: no cierra la sesión.
  * - Las cancelaciones (React Query al desmontar o al cerrar sesión) se dejan pasar tal cual.
+ * - Si ya entró otra cuenta, la respuesta se descarta: tampoco un 401 de la anterior cierra la sesión de la nueva.
  */
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => (esDeOtraCuenta(response.config) ? descartar(response.config) : response),
   (error: unknown) => {
     if (axios.isCancel(error) || !axios.isAxiosError(error)) {
       return Promise.reject(error)
     }
+    if (esDeOtraCuenta(error.config)) return descartar(error.config)
     const apiError = normalizar(error)
     if (
       apiError.status === 401 &&

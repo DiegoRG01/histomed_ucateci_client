@@ -5,11 +5,11 @@ import { SinRolValido } from './SinRolValido'
 import { rutaDeRetorno } from '@/lib/retorno-login'
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated, user } = useAuth()
+  const { isAuthenticated, user, huboSesion } = useAuth()
   const location = useLocation()
   if (!isAuthenticated || !user) {
     const desde = rutaDeRetorno(location.pathname)
-    return <Navigate to="/login" replace state={desde ? { desde } : undefined} />
+    return <Navigate to="/login" replace state={desde ? { desde, deOtraSesion: huboSesion } : undefined} />
   }
   if (!user.rol) return <SinRolValido />
   return <>{children}</>
